@@ -51,6 +51,8 @@ jobs:
   desktop:
     name: Desktop app (${{ matrix.name }})
     needs: check
+    # A check job that gets no runner ends as cancelled, not as failed; the builds still run then.
+    if: ${{ !cancelled() && needs.check.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
