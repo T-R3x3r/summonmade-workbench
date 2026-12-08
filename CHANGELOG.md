@@ -10,7 +10,7 @@ The first public release.
 
 - `summonmade`, the command-line tool: sign-in in the browser (OAuth with PKCE and a loopback address) or with an API key, and one command for every operation of the summonmade.com API: orders, files, quotes, payment pages, designs, parts, boards, API keys and webhooks. Readable output for people and `--json` for scripts and agents.
 - Local commands that need no account: `check` (STL, 3MF, STEP, DXF, Gerber zip, BOM and placement CSV, PDF), `profile`, `board check`, `board export`, `kicad erc` and `kicad drc`.
-- `summonmade mcp`, a local MCP server on standard input and output with 7 local tools and one tool for each of the 42 API operations.
+- `summonmade mcp`, a local MCP server on standard input and output with 7 local tools and one tool for each of the 43 API operations.
 - The desktop app for Windows, macOS and Linux (Tauri 2): open a folder, check every design file, edit and check circuit boards in the PCB editor, and export the manufacturing files.
 - A title bar in the style of the app on Windows and Linux, with the snap layouts of Windows 11 on the maximize button; the traffic lights of macOS sit in the same bar. The app starts in the light theme; dark and system themes are a setting.
 - The desktop app reads and writes files only inside the folder that you open, with the folder dialog, from the list of recent folders or on the command line.

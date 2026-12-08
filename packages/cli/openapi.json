@@ -357,10 +357,10 @@
             "name": "material",
             "in": "query",
             "required": false,
-            "description": "3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors).",
+            "description": "3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors). CNC: a material of cncMaterials; the answer then lists the finishing steps and roughness choices of the material (cncSteps). Sheet metal: a material of sheetMaterials, with or without the thickness; the answer then lists the finishing steps of the material (sheetSteps).",
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "description": "3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors).",
+              "description": "3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors). CNC: a material of cncMaterials; the answer then lists the finishing steps and roughness choices of the material (cncSteps). Sheet metal: a material of sheetMaterials, with or without the thickness; the answer then lists the finishing steps of the material (sheetSteps).",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -3034,6 +3034,76 @@
         },
         "description": "3D printing: finishing steps, inserts and packaging. Every field is optional."
       },
+      "CncBuild": {
+        "type": "object",
+        "properties": {
+          "finishes": {
+            "description": "Finishing steps of the factory by name, each with its choice, as GET /api/v1/catalog/options?process=cnc&material=<material> lists them for the material, for example {\"Brushing\": \"\"}, {\"Laser marking\": \"\"} or {\"UV Printing\": \"Black\"}. An empty choice takes the first choice. They come on top of the finish of the part. The factory takes one step of each group, and some steps exclude others.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "threads": {
+            "description": "True: the part has threaded holes that the factory cuts. Put the thread sizes in options.cnc.drawing. Threads do not change the price.",
+            "type": "boolean"
+          },
+          "drawing": {
+            "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the tolerances, the surface roughness and the threads. A tolerance or roughness that needs a drawing needs this file.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+          },
+          "markingDrawing": {
+            "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of UV printing or laser marking. Without it, a DXF in options.cnc.drawing serves for the artwork.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+          }
+        },
+        "description": "CNC machining: finishing steps, threads and drawings. Every field is optional."
+      },
+      "SheetBuild": {
+        "type": "object",
+        "properties": {
+          "finishes": {
+            "description": "Finishing steps of the factory by name, each with its choices, as GET /api/v1/catalog/options?process=sheet-metal&material=<material> lists them for the material, for example {\"Powder Coating\": \"Red, Glossy\"}, {\"Silkscreen\": \"Monochrome\"}, {\"Silkscreen\": \"Customized: 3 colors, black, white and red\"} or {\"Laser marking\": \"\"}. Choices go in the order of the levels, separated by commas; an empty choice takes the first choice. They come on top of the finish of the part. The factory takes one step of each group and up to 5 steps.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "threads": {
+            "description": "True: the part has threads or tapped holes that the factory cuts. The factory cuts only the threads that the drawing in options.sheet.drawing shows, so threads need the drawing. Threads do not change the price.",
+            "type": "boolean"
+          },
+          "welding": {
+            "description": "For an assembly of sheet parts in one STEP file: true when the factory welds the parts together. Show the welds in options.sheet.drawing.",
+            "type": "boolean"
+          },
+          "drawing": {
+            "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the threads, and for an assembly the assembly and the welds.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+          },
+          "markingDrawing": {
+            "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of silkscreen or laser marking. Without it, a DXF in options.sheet.drawing serves for the artwork.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+          }
+        },
+        "description": "Sheet metal: finishing steps, threads, welding and drawings. Every field is optional."
+      },
       "PartOptions": {
         "type": "object",
         "properties": {
@@ -3044,13 +3114,13 @@
             "maxLength": 60
           },
           "tolerance": {
-            "description": "CNC: the general tolerance, \"ISO 2768 medium\" (standard), \"±0.10mm\", \"±0.05mm\" or \"±0.02mm\", as the options list it for the material. A tolerance finer than ISO 2768 needs a PDF drawing in the part files.",
+            "description": "CNC: the general tolerance, \"ISO 2768 medium\" (standard), \"±0.10mm\", \"±0.05mm\" or \"±0.02mm\", as GET /api/v1/catalog/options?process=cnc lists it for the material. ±0.05mm and ±0.02mm need a drawing in options.cnc.drawing.",
             "type": "string",
             "minLength": 1,
             "maxLength": 40
           },
           "roughness": {
-            "description": "CNC: the surface roughness, \"Standard\" or \"Strict\". Strict needs a PDF drawing in the part files.",
+            "description": "CNC: the surface roughness, \"Standard\" (standard), \"Strict\" or \"Premium\", as the options list it for the material and the finishing steps. Strict and Premium need a drawing in options.cnc.drawing.",
             "type": "string",
             "minLength": 1,
             "maxLength": 40
@@ -3071,6 +3141,14 @@
           "print": {
             "description": "3D printing: the finishing steps, the threaded inserts and the packaging.",
             "$ref": "#/components/schemas/PrintBuild"
+          },
+          "cnc": {
+            "description": "CNC machining: the finishing steps, the threads and the drawings.",
+            "$ref": "#/components/schemas/CncBuild"
+          },
+          "sheet": {
+            "description": "Sheet metal: the finishing steps, the threads, the welding and the drawings.",
+            "$ref": "#/components/schemas/SheetBuild"
           }
         },
         "description": "Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process."
@@ -6208,6 +6286,287 @@
                     "inserts"
                   ]
                 }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cncMaterials": {
+            "description": "CNC: the materials of the factory's list; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "material": {
+                      "type": "string",
+                      "description": "The material name for the order's material field."
+                    },
+                    "group": {
+                      "type": "string",
+                      "description": "The material group, such as Aluminum or Plastic."
+                    },
+                    "tolerances": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "tolerance": {
+                            "type": "string",
+                            "description": "The value for options.tolerance."
+                          },
+                          "drawing": {
+                            "type": "boolean",
+                            "description": "True when the tolerance needs options.cnc.drawing."
+                          }
+                        },
+                        "required": [
+                          "tolerance",
+                          "drawing"
+                        ]
+                      }
+                    },
+                    "heightMm": {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "max": {
+                          "description": "Null: no upper limit.",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "description": "The model height (Z) that the factory machines in the material."
+                    }
+                  },
+                  "required": [
+                    "material",
+                    "group",
+                    "tolerances",
+                    "heightMm"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cncMaxSizeMm": {
+            "description": "CNC: the largest part, from large to small, against the X, Y and Z size of the model; null when the factory gives none now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cncSteps": {
+            "description": "CNC with the query material: the finishing steps and roughness choices of the material; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string"
+                  },
+                  "finishes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "The step name for options.cnc.finishes."
+                        },
+                        "group": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The group of the step; a part takes one step of each group."
+                        },
+                        "choices": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The choices of the step, each the values of its levels joined by \", \"."
+                        },
+                        "excludes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The steps that the factory does not combine with this step."
+                        },
+                        "artwork": {
+                          "type": "boolean",
+                          "description": "True when the step needs a DXF drawing with the artwork (options.cnc.markingDrawing)."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "group",
+                        "choices",
+                        "excludes",
+                        "artwork"
+                      ]
+                    },
+                    "description": "The finishing steps of the material."
+                  },
+                  "roughness": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "roughness": {
+                          "type": "string",
+                          "description": "The value for options.roughness."
+                        },
+                        "drawing": {
+                          "type": "boolean",
+                          "description": "True when the roughness needs options.cnc.drawing."
+                        }
+                      },
+                      "required": [
+                        "roughness",
+                        "drawing"
+                      ]
+                    },
+                    "description": "The roughness choices of the material without finishing steps; a step can change them."
+                  }
+                },
+                "required": [
+                  "material",
+                  "finishes",
+                  "roughness"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sheetMaterials": {
+            "description": "Sheet metal: the materials of the factory's list; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "material": {
+                      "type": "string",
+                      "description": "The material without the thickness, such as Aluminium 5052."
+                    },
+                    "group": {
+                      "type": "string",
+                      "description": "The material group, such as Aluminum or Stainless Steel."
+                    },
+                    "thicknessesMm": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "description": "The sheet thicknesses of the factory."
+                    },
+                    "names": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The material names for the order's material field, one per thickness, such as \"Aluminium 5052, 1.5 mm\"."
+                    }
+                  },
+                  "required": [
+                    "material",
+                    "group",
+                    "thicknessesMm",
+                    "names"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sheetSteps": {
+            "description": "Sheet metal with the query material: the finishing steps of the material; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string"
+                  },
+                  "finishes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "The step name for options.sheet.finishes."
+                        },
+                        "group": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The group of the step; a part takes one step of each group."
+                        },
+                        "choices": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The choices of the step, each the values of its levels joined by \", \"; \"Customized: <text>\" takes a text."
+                        },
+                        "excludes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "The steps that the factory does not combine with this step."
+                        },
+                        "artwork": {
+                          "type": "boolean",
+                          "description": "True when the step needs a DXF drawing with the artwork (options.sheet.markingDrawing)."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "group",
+                        "choices",
+                        "excludes",
+                        "artwork"
+                      ]
+                    },
+                    "description": "The finishing steps of the material."
+                  }
+                },
+                "required": [
+                  "material",
+                  "finishes"
+                ]
               },
               {
                 "type": "null"

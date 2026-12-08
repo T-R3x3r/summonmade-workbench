@@ -147,7 +147,7 @@ ChatGPT, Claude on the web and other apps without a local process use the remote
 | `check_board_file`, `export_board_file` | Board checks and manufacturing files for a local board. |
 | `kicad_erc`, `kicad_drc` | The checks of KiCad, when KiCad is installed. |
 
-The platform tools cover orders, files, quotes, payments, designs, boards, API keys and webhooks: `create_order`, `upload_file`, `submit_order`, `get_order`, `pay_order` and 37 more. The [full list](docs/mcp.md) has every tool.
+The platform tools cover orders, files, quotes, payments, designs, boards, API keys and webhooks: `create_order`, `upload_file`, `submit_order`, `get_order`, `pay_order` and 38 more. The [full list](docs/mcp.md) has every tool.
 
 ## CLI commands
 

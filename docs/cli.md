@@ -136,7 +136,7 @@ summonmade catalog options <process>
 
 | Flag | What it does |
 | --- | --- |
-| `--material <string>` | 3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors). |
+| `--material <string>` | 3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors). CNC: a material of cncMaterials; the answer then lists the finishing steps and roughness choices of the material (cncSteps). Sheet metal: a material of sheetMaterials, with or without the thickness; the answer then lists the finishing steps of the material (sheetSteps). |
 
 API: `getCatalogOptions`.
 
