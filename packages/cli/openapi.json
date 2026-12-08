@@ -326,6 +326,71 @@
         }
       }
     },
+    "/api/v1/catalog/options": {
+      "get": {
+        "operationId": "getCatalogOptions",
+        "summary": "List the choices of a process: the fields of an order part, the materials with their finishes, colors, layers and thicknesses, the factory's advanced board options or stencil sizes, and the rules of the factory's order form. No sign-in needed.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "process",
+            "in": "query",
+            "required": true,
+            "description": "The process, such as pcb or stencil.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "enum": [
+                "pcb",
+                "pcb-assembly",
+                "3d-print",
+                "cnc",
+                "sheet-metal",
+                "stencil"
+              ],
+              "description": "The process, such as pcb or stencil."
+            }
+          },
+          {
+            "name": "material",
+            "in": "query",
+            "required": false,
+            "description": "3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors).",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/orders": {
       "get": {
         "operationId": "listOrders",
@@ -2539,6 +2604,7 @@
         "type": "object",
         "properties": {
           "maskColor": {
+            "description": "The solder mask color (green is standard). A flex board takes yellow, black or white as the coverlay color; an aluminium or copper core board takes white or black.",
             "type": "string",
             "enum": [
               "green",
@@ -2548,37 +2614,466 @@
               "blue",
               "white",
               "black"
-            ],
-            "description": "The solder mask color."
+            ]
           },
           "silkscreen": {
+            "description": "The silkscreen color: white, or black on a white or yellow mask.",
             "type": "string",
             "enum": [
               "white",
               "black"
-            ],
-            "description": "The silkscreen color: white, or black on a white or yellow mask."
+            ]
           },
           "thicknessMm": {
+            "description": "The board thickness in millimetres. The thicknesses depend on the material and the layer count, as GET /api/v1/catalog/options?process=pcb lists them. FR-4 of 2 layers: 0.4, 0.6, 0.8, 1.0, 1.2, 1.6 (standard) or 2.0; FR-4 of 12 to 32 layers: 1.2 to 4.5. Flex: 0.07 to 0.45 (0.11 standard). Aluminium: 0.8 to 1.6. Copper core: 1.0 to 1.6. Rogers: 0.51, 0.76 or 1.52. PTFE: 0.76 or 1.52. HDI: 0.6 to 2.0.",
             "type": "number",
-            "minimum": 0.4,
-            "maximum": 2,
-            "description": "The board thickness in millimetres: 0.4, 0.6, 0.8, 1.0, 1.2, 1.6 (standard) or 2.0."
+            "minimum": 0.07,
+            "maximum": 4.5
           },
           "copperOz": {
+            "description": "The copper weight of the outer layers in ounces: 1 (standard), 2, 2.5, 3.5 or 4.5 for FR-4; 1/3 (0.33), 0.5 or 1 for flex.",
+            "type": "number",
+            "minimum": 0.33,
+            "maximum": 5
+          },
+          "innerCopperOz": {
+            "description": "Boards of 4 or more layers: the copper weight of the inner layers in ounces, 0.5 (standard), 1 or 2.",
             "type": "number",
             "minimum": 0.5,
-            "maximum": 5,
-            "description": "The copper weight of the outer layers in ounces: 1 (standard) or 2."
+            "maximum": 2
+          },
+          "viaCovering": {
+            "description": "How the vias are covered: tented (standard for 1 and 2 layers), untented, plugged (standard from 4 layers), epoxy-filled (filled and capped) or copper-paste-filled.",
+            "type": "string",
+            "enum": [
+              "tented",
+              "untented",
+              "plugged",
+              "epoxy-filled",
+              "copper-paste-filled"
+            ]
+          },
+          "viaPlating": {
+            "description": "How the vias are plated: not specified (standard), conductive adhesive, or horizontal electroless copper plating.",
+            "type": "string",
+            "enum": [
+              "not-specified",
+              "conductive-adhesive",
+              "electroless-copper"
+            ]
+          },
+          "minViaHoleMm": {
+            "description": "The smallest via hole in millimetres: 0.3 (standard), 0.25, 0.2, 0.15 or 0.1. Smaller holes cost more.",
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 0.3
+          },
+          "goldThicknessU": {
+            "description": "ENIG only: the gold thickness in micro-inches, 1 (standard) or 2.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "outlineTolerance": {
+            "description": "The tolerance of the board outline: regular (±0.2 mm, standard) or precision (±0.1 mm).",
+            "type": "string",
+            "enum": [
+              "regular",
+              "precision"
+            ]
+          },
+          "confirmProductionFile": {
+            "description": "True: the factory sends the production file for a confirmation before production. The order waits for the answer.",
+            "type": "boolean"
+          },
+          "markOnPcb": {
+            "description": "The factory's order mark on the board: remove (standard, no mark) or serial-barcode (a 2D barcode with a serial number on each board).",
+            "type": "string",
+            "enum": [
+              "remove",
+              "serial-barcode"
+            ]
+          },
+          "electricalTest": {
+            "description": "The electrical test: full flying probe test (standard). Aluminium and copper core boards also take random or none.",
+            "type": "string",
+            "enum": [
+              "full",
+              "random",
+              "none"
+            ]
+          },
+          "goldFingers": {
+            "description": "Gold fingers on an edge connector, and the bevel of the edge: none (standard), no-bevel, 30-degree or 45-degree.",
+            "type": "string",
+            "enum": [
+              "none",
+              "no-bevel",
+              "30-degree",
+              "45-degree"
+            ]
+          },
+          "castellatedEdges": {
+            "description": "Castellated (half) holes: the number of board edges with such holes, 1 to 4; 0 or none for a board without them.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "edgePlating": {
+            "description": "True: plated board edges. Needs the finish ENIG.",
+            "type": "boolean"
+          },
+          "ulMarking": {
+            "description": "True: the UL mark on the board, at any position.",
+            "type": "boolean"
+          },
+          "humidityCard": {
+            "description": "True: a humidity indicator card in the package.",
+            "type": "boolean"
+          },
+          "productType": {
+            "description": "The use of the board: consumer (industrial and consumer electronics, standard), aerospace or medical. Aerospace and medical add inspections.",
+            "type": "string",
+            "enum": [
+              "consumer",
+              "aerospace",
+              "medical"
+            ]
+          },
+          "impedanceControl": {
+            "description": "FR-4 boards of 4 or more layers and HDI boards: true for an impedance control of ±10 %, with the stackup in stackup or the factory's standard stackup.",
+            "type": "boolean"
+          },
+          "stackup": {
+            "description": "FR-4 boards of 4 or more layers: the layer stackup by its name, for example \"04161H-7628\", as GET /api/v1/catalog/options?process=pcb lists them for the layers and the thickness. Without it, the factory's standard stackup.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "laminate": {
+            "description": "FR-4 and HDI boards: a laminate of the factory's list by its name, for example \"KB6164 - TG135\" or \"Nan Ya NP-140F\", as GET /api/v1/catalog/options?process=pcb lists them. Without it, a laminate of the material's grade without a brand requirement.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "pressFitHoles": {
+            "description": "True: press-fit holes with a tolerance of ±0.05 mm.",
+            "type": "boolean"
+          },
+          "fourWireTest": {
+            "description": "True: a 4-wire Kelvin test of the vias.",
+            "type": "boolean"
+          },
+          "paperBetweenBoards": {
+            "description": "True: paper between the boards in the package.",
+            "type": "boolean"
+          },
+          "appearanceQuality": {
+            "description": "The appearance standard: IPC Class 2 (standard) or superb quality.",
+            "type": "string",
+            "enum": [
+              "ipc-class-2",
+              "superb"
+            ]
+          },
+          "packageBox": {
+            "description": "The package box: with the factory's logo (standard) or a blank box.",
+            "type": "string",
+            "enum": [
+              "logo",
+              "blank"
+            ]
+          },
+          "designs": {
+            "description": "The number of different designs in the Gerber file (a panel by the customer). Standard: 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "stiffener": {
+            "description": "Flex boards: the stiffener, none (standard), polyimide, fr4, steel or 3m-tape. Give the stiffener thickness in services, for example {\"FR4 Thickness\": \"0.2mm\"}.",
+            "type": "string",
+            "enum": [
+              "none",
+              "polyimide",
+              "fr4",
+              "steel",
+              "3m-tape"
+            ]
+          },
+          "hdiStructure": {
+            "description": "HDI boards: the structure, 1-step (1, standard), 2-step (2) or 3-step (3).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "services": {
+            "description": "Any other option of the factory's board form, by the option name and the name of the choice, as GET /api/v1/catalog/options?process=pcb lists them for the material, for example {\"Inspection Report\": \"Final Inspection Report\", \"Coverlay Thickness\": \"PI:25um/AD:25um\"}.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 120
+            }
           }
         },
-        "required": [
-          "maskColor",
-          "silkscreen",
-          "thicknessMm",
-          "copperOz"
-        ],
-        "description": "How a circuit board is made. Without it, the board has a green mask, white silkscreen, 1.6 mm and 1 oz copper."
+        "description": "How a circuit board is made. Every field is optional; without a field, the board has the standard choice of the factory: green mask, white silkscreen, 1.6 mm, 1 oz copper, tented vias."
+      },
+      "StencilBuild": {
+        "type": "object",
+        "properties": {
+          "framework": {
+            "description": "True: a stencil in a frame, for a printing machine. Standard: without a frame.",
+            "type": "boolean"
+          },
+          "side": {
+            "description": "The paste layers on the stencil: top (standard), bottom, top-and-bottom on one stencil, or top-and-bottom-separate on two stencils.",
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom",
+              "top-and-bottom",
+              "top-and-bottom-separate"
+            ]
+          },
+          "sizeMm": {
+            "description": "The stencil size in millimetres as \"<length>x<width>\", one of the sizes in GET /api/v1/catalog/options?process=stencil, such as \"380x280\" without a frame or \"470x370\" with a frame. Standard: the first size of the list of the factory. The paste layer must fit the usable area of the size.",
+            "type": "string",
+            "pattern": "^\\d+x\\d+$"
+          },
+          "thicknessMm": {
+            "description": "The steel thickness in millimetres. 0.10, 0.12, 0.13, 0.15, 0.18 and 0.20 cost no more; other thicknesses of the size cost more. Standard: the factory chooses for the parts.",
+            "type": "number",
+            "minimum": 0.03,
+            "maximum": 0.5
+          },
+          "purpose": {
+            "description": "solder-paste (standard) or red-glue.",
+            "type": "string",
+            "enum": [
+              "solder-paste",
+              "red-glue"
+            ]
+          },
+          "polishing": {
+            "description": "The polishing of the apertures: sanding (standard), etching or electropolishing. The largest sizes take sanding only; a nano coating takes electropolishing.",
+            "type": "string",
+            "enum": [
+              "sanding",
+              "etching",
+              "electropolishing"
+            ]
+          },
+          "fiducials": {
+            "description": "Fiducial marks on the stencil: none (standard), etched-through or etched-half.",
+            "type": "string",
+            "enum": [
+              "none",
+              "etched-through",
+              "etched-half"
+            ]
+          },
+          "nanoCoating": {
+            "description": "True: a nano coating for a cleaner paste release. It needs the polishing electropolishing, which is then the standard.",
+            "type": "boolean"
+          },
+          "apertures": {
+            "description": "The aperture openings: the factory's standard (standard) or 1:1 as the paste layer.",
+            "type": "string",
+            "enum": [
+              "factory",
+              "one-to-one"
+            ]
+          },
+          "packageBox": {
+            "description": "The package box: with the factory's logo (standard) or a blank box, which costs more.",
+            "type": "string",
+            "enum": [
+              "logo",
+              "blank"
+            ]
+          },
+          "confirmProductionFile": {
+            "description": "True: the factory sends the production file for a confirmation before production.",
+            "type": "boolean"
+          }
+        },
+        "description": "How an SMT stencil is made. The quantity of the part is the number of stencils. Every field is optional; without a field, the factory's standard choice."
+      },
+      "AssemblyBuild": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "description": "The assembly service. basic: one side, for boards that fit the basic line (FR-4 of 2, 4 or 6 layers with a common mask, finish and thickness, up to 30 or 50 boards). full: one or both sides, any FR-4 board; boards under 70 × 70 mm get edge rails. Standard: basic when the board fits, else full.",
+            "type": "string",
+            "enum": [
+              "basic",
+              "full"
+            ]
+          },
+          "side": {
+            "description": "The sides with parts. Standard: the sides of the placement file. Both sides need full assembly.",
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom",
+              "both"
+            ]
+          },
+          "boards": {
+            "description": "The number of boards that the factory makes, of which the part quantity gets parts; the rest come without parts. One of the board quantities of the factory: 5, 10, 15, 20, 25, 30, 40, 50, 75, 100 and up. Standard: the smallest board quantity that holds the part quantity. Basic assembly takes 2 boards or all boards of the set; for another quantity, the factory assembles all boards.",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10000
+          },
+          "edgeRails": {
+            "description": "Full assembly: the edge rails and fiducials, added by the factory (standard) or already on the board (customer). A board with own edge rails must be 70 × 70 mm or larger.",
+            "type": "string",
+            "enum": [
+              "factory",
+              "customer"
+            ]
+          },
+          "toolingHoles": {
+            "description": "Basic assembly: the tooling holes, added by the factory (standard) or already on the board (customer).",
+            "type": "string",
+            "enum": [
+              "factory",
+              "customer"
+            ]
+          },
+          "confirmPlacement": {
+            "description": "True: the factory sends the parts placement for a confirmation before production. The order waits for the answer.",
+            "type": "boolean"
+          },
+          "stencilStorage": {
+            "description": "Full assembly: true when the factory keeps the stencil for later orders of the same board, for a one-time fee.",
+            "type": "boolean"
+          },
+          "fixtureStorage": {
+            "description": "Full assembly: true when the factory keeps the fixture for later orders, for a one-time fee.",
+            "type": "boolean"
+          },
+          "services": {
+            "description": "The assembly services by name and choice, as GET /api/v1/catalog/options?process=pcb-assembly lists them, for example {\"Board Cleaning\": \"Dry-ice cleaning\", \"Conformal Coating (cleaning included)\": \"Single Side（50-200um）\"}. Without a service, the standard choice of the factory.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 120
+            }
+          }
+        },
+        "description": "How a board is assembled. Every field is optional; without a field, the factory's standard choice."
+      },
+      "PrintBuild": {
+        "type": "object",
+        "properties": {
+          "finishes": {
+            "description": "Finishing steps of the factory by name, each with its choice, as GET /api/v1/catalog/options?process=3d-print&material=<material> lists them for the color, for example {\"Spray Painting\": \"Matte, Black\"} or {\"Sanding\": \"General Sanding\"}. An empty choice takes the first choice. Up to 5 steps. They come on top of the finish of the part. A step that the factory requires for the color is always added.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "paintedSurfaces": {
+            "description": "Spray painting: the painted surfaces, exterior (standard) or all (the inside and the outside).",
+            "type": "string",
+            "enum": [
+              "exterior",
+              "all"
+            ]
+          },
+          "inserts": {
+            "description": "Threaded brass inserts that the factory puts in. Needs options.print.drawing with the positions of the inserts.",
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The brass insert, as the options list it for the material, for example \"M3*5.8*0.56\"."
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "description": "The inserts in each piece."
+              }
+            },
+            "required": [
+              "size",
+              "count"
+            ]
+          },
+          "drawing": {
+            "description": "A PDF drawing in the part files, up to 20 MB, that shows the positions of the inserts.",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+          },
+          "packaging": {
+            "description": "The box of the parts: plain (standard) or the box with the logo of the factory. Both cost the same.",
+            "type": "string",
+            "enum": [
+              "plain",
+              "factory"
+            ]
+          }
+        },
+        "description": "3D printing: finishing steps, inserts and packaging. Every field is optional."
+      },
+      "PartOptions": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "description": "3D printing: the color of the material, as GET /api/v1/catalog/options?process=3d-print lists it, for example \"Black\". Without it, the standard color of the material. The finishing steps of the factory depend on the color.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "tolerance": {
+            "description": "CNC: the general tolerance, \"ISO 2768 medium\" (standard), \"±0.10mm\", \"±0.05mm\" or \"±0.02mm\", as the options list it for the material. A tolerance finer than ISO 2768 needs a PDF drawing in the part files.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "roughness": {
+            "description": "CNC: the surface roughness, \"Standard\" or \"Strict\". Strict needs a PDF drawing in the part files.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "buildTime": {
+            "description": "Boards, CNC and 3D printing: the production time of the factory, economy (the slowest), standard (standard) or fast (the fastest). A faster production costs more.",
+            "type": "string",
+            "enum": [
+              "economy",
+              "standard",
+              "fast"
+            ]
+          },
+          "assembly": {
+            "description": "PCB assembly: the assembly type, the sides, the boards and the assembly services.",
+            "$ref": "#/components/schemas/AssemblyBuild"
+          },
+          "print": {
+            "description": "3D printing: the finishing steps, the threaded inserts and the packaging.",
+            "$ref": "#/components/schemas/PrintBuild"
+          }
+        },
+        "description": "Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process."
       },
       "NewPart": {
         "type": "object",
@@ -2596,7 +3091,8 @@
               "pcb-assembly",
               "3d-print",
               "cnc",
-              "sheet-metal"
+              "sheet-metal",
+              "stencil"
             ],
             "description": "How the part is made."
           },
@@ -2618,8 +3114,15 @@
             "description": "The number of pieces of each part."
           },
           "board": {
-            "description": "For the processes pcb and pcb-assembly: the mask and silkscreen colors, the thickness and the copper weight.",
+            "description": "For the processes pcb and pcb-assembly: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
             "$ref": "#/components/schemas/BoardBuild"
+          },
+          "stencil": {
+            "description": "For the process stencil: how the stencil is made.",
+            "$ref": "#/components/schemas/StencilBuild"
+          },
+          "options": {
+            "$ref": "#/components/schemas/PartOptions"
           },
           "files": {
             "description": "The names of the order files that make this part. Upload each file to the order with PUT /api/v1/orders/{id}/files/{name}?part={part id}, or name it here.",
@@ -2656,7 +3159,8 @@
               "pcb-assembly",
               "3d-print",
               "cnc",
-              "sheet-metal"
+              "sheet-metal",
+              "stencil"
             ]
           },
           "material": {
@@ -2677,8 +3181,15 @@
             "description": "The number of pieces of each part."
           },
           "board": {
-            "description": "For an order of one circuit board: the mask and silkscreen colors, the thickness and the copper weight.",
+            "description": "For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
             "$ref": "#/components/schemas/BoardBuild"
+          },
+          "stencil": {
+            "description": "For an order of one stencil: how the stencil is made.",
+            "$ref": "#/components/schemas/StencilBuild"
+          },
+          "options": {
+            "$ref": "#/components/schemas/PartOptions"
           },
           "parts": {
             "description": "The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part.",
@@ -3240,7 +3751,8 @@
               "pcb-assembly",
               "3d-print",
               "cnc",
-              "sheet-metal"
+              "sheet-metal",
+              "stencil"
             ],
             "description": "How the part is made."
           },
@@ -3270,8 +3782,16 @@
             "description": "The names of the order files that make this part. In an order of one part, every file of the order belongs to the part."
           },
           "board": {
-            "description": "For a circuit board: the mask and silkscreen colors, the thickness and the copper weight. Without it, the standard board.",
+            "description": "For a circuit board: how the board is made. Without it, the standard board.",
             "$ref": "#/components/schemas/BoardBuild"
+          },
+          "stencil": {
+            "description": "For a stencil: how the stencil is made. Without it, the standard stencil.",
+            "$ref": "#/components/schemas/StencilBuild"
+          },
+          "options": {
+            "description": "Options of the process besides the material and the finish; without it, the standard choices.",
+            "$ref": "#/components/schemas/PartOptions"
           }
         },
         "required": [
@@ -3616,7 +4136,8 @@
                 "pcb-assembly",
                 "3d-print",
                 "cnc",
-                "sheet-metal"
+                "sheet-metal",
+                "stencil"
               ],
               "description": "How the part is made."
             },
@@ -5112,7 +5633,8 @@
                     "pcb-assembly",
                     "3d-print",
                     "cnc",
-                    "sheet-metal"
+                    "sheet-metal",
+                    "stencil"
                   ]
                 },
                 "materials": {
@@ -5191,6 +5713,521 @@
           "priceVersion",
           "processes",
           "countries"
+        ]
+      },
+      "CatalogOptions": {
+        "type": "object",
+        "properties": {
+          "process": {
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly",
+              "3d-print",
+              "cnc",
+              "sheet-metal",
+              "stencil"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "factory",
+              "snapshot"
+            ],
+            "description": "factory: the lists come from the factory (checkedAt says when); snapshot: the lists of the last check that Summonmade knows."
+          },
+          "checkedAt": {
+            "description": "When the factory's lists were read, ISO 8601.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "The order field, such as \"board.maskColor\", \"stencil.sizeMm\" or \"options.buildTime\"."
+                },
+                "type": {
+                  "type": "string",
+                  "description": "The JSON type of the field."
+                },
+                "choices": {
+                  "description": "The choices of the field.",
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  }
+                },
+                "min": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "note": {
+                  "description": "What the field does, its standard choice and when the field applies.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "field",
+                "type"
+              ]
+            },
+            "description": "The fields of an order part for the process, with their choices."
+          },
+          "boardMaterials": {
+            "description": "Boards: the base materials and their choices.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "type": "string",
+                  "description": "The material name for the order's material field."
+                },
+                "finishes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The surface finishes of the material."
+                },
+                "maskColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The solder mask colors (flex: coverlay colors); the first is the standard where green is not offered."
+                },
+                "silkscreens": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "copperOz": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "The outer copper weights in ounces."
+                },
+                "electricalTests": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "layers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "layers": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "thicknessesMm": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "required": [
+                      "layers",
+                      "thicknessesMm"
+                    ]
+                  },
+                  "description": "The layer counts of the material and the board thicknesses of each layer count."
+                },
+                "laminates": {
+                  "type": "boolean",
+                  "description": "True when board.laminate can name a laminate of the factory's list."
+                }
+              },
+              "required": [
+                "material",
+                "finishes",
+                "maskColors",
+                "silkscreens",
+                "copperOz",
+                "electricalTests",
+                "layers",
+                "laminates"
+              ]
+            }
+          },
+          "boardServices": {
+            "description": "Boards: the advanced options of the factory's list for board.services; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The option name for board.services."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "standard": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "materials": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The materials that take the option."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "choices",
+                    "standard",
+                    "materials"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stencilSizes": {
+            "description": "Stencils: the sizes of the factory's list.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "string",
+                  "description": "The size for stencil.sizeMm, \"<length>x<width>\" in millimetres."
+                },
+                "framed": {
+                  "type": "boolean",
+                  "description": "True for a framed stencil (stencil.framework true)."
+                },
+                "usableAreaMm": {
+                  "type": "string",
+                  "description": "The area for the paste openings; the paste layer must fit in it."
+                },
+                "polishing": {
+                  "type": "boolean",
+                  "description": "False when the size takes the polishing sanding only."
+                },
+                "thicknessesMm": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "The steel thicknesses of the size."
+                }
+              },
+              "required": [
+                "size",
+                "framed",
+                "usableAreaMm",
+                "polishing",
+                "thicknessesMm"
+              ]
+            }
+          },
+          "assemblyServices": {
+            "description": "PCB assembly: the assembly services of the factory; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "The service name for options.assembly.services."
+                    },
+                    "choices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "for": {
+                            "type": "string",
+                            "enum": [
+                              "both",
+                              "basic",
+                              "full"
+                            ],
+                            "description": "The assembly type that takes the choice."
+                          },
+                          "standardFor": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "basic",
+                                "full"
+                              ]
+                            },
+                            "description": "The assembly types where this choice is the standard."
+                          },
+                          "needsFile": {
+                            "type": "boolean",
+                            "description": "True when the choice needs a file for the factory, which the automatic order does not send."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "for",
+                          "standardFor",
+                          "needsFile"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "choices"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basicBoards": {
+            "description": "PCB assembly: the boards that basic assembly takes (1 oz copper, no castellated holes, no bevelled gold fingers); null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "layers": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "thicknessMm": {
+                      "type": "number"
+                    },
+                    "maskColor": {
+                      "type": "string"
+                    },
+                    "finishes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "viaCoverings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "maxBoards": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most boards of the set."
+                    },
+                    "partOfSet": {
+                      "type": "boolean",
+                      "description": "True when basic assembly of 2 boards of a larger set is possible."
+                    }
+                  },
+                  "required": [
+                    "layers",
+                    "thicknessMm",
+                    "maskColor",
+                    "finishes",
+                    "viaCoverings",
+                    "maxBoards",
+                    "partOfSet"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "printMaterials": {
+            "description": "3D printing: the materials of the factory's list; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "material": {
+                      "type": "string",
+                      "description": "The material name for the order's material field."
+                    },
+                    "technology": {
+                      "type": "string",
+                      "description": "The print technology: SLA, MJF, SLS, SLM, BJ, WJP or FDM."
+                    },
+                    "colors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The colors for options.color."
+                    },
+                    "standardColor": {
+                      "description": "The color without options.color.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "buildTimes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "buildTime": {
+                            "type": "string",
+                            "enum": [
+                              "economy",
+                              "standard",
+                              "fast"
+                            ]
+                          },
+                          "hours": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "buildTime",
+                          "hours"
+                        ]
+                      },
+                      "description": "The production times of the material for a part without finishing steps; steps add time."
+                    }
+                  },
+                  "required": [
+                    "material",
+                    "technology",
+                    "colors",
+                    "standardColor",
+                    "buildTimes"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "printColors": {
+            "description": "3D printing with the query material: the finishing steps and inserts of each color; null when the list is not available now.",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "material": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "finishes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "The step name for options.print.finishes."
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "The choices of the step, each the values of its levels joined by \", \"."
+                          },
+                          "standard": {
+                            "type": "boolean",
+                            "description": "True when the finish Standard takes the step."
+                          },
+                          "required": {
+                            "type": "boolean",
+                            "description": "True when the factory always adds the step."
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "choices",
+                          "standard",
+                          "required"
+                        ]
+                      },
+                      "description": "The finishing steps of the color."
+                    },
+                    "inserts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The insert sizes for options.print.inserts.size."
+                    }
+                  },
+                  "required": [
+                    "material",
+                    "color",
+                    "finishes",
+                    "inserts"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The rules of the factory's order form in words. The quote checks them before the factory call and names the change that a part needs."
+          }
+        },
+        "required": [
+          "process",
+          "source",
+          "checkedAt",
+          "fields",
+          "rules"
         ]
       },
       "WebhookEvent": {

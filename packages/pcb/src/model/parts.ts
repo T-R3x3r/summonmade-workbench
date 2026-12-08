@@ -61,7 +61,16 @@ export function partsFromCircuitJson(cj: CircuitJson): PartInfo[] {
       const footprint = cad?.footprinter_string ?? sc.footprint ?? (sc.standard ? `${sc.standard} connector` : sc.ftype?.replace("simple_", "") ?? "");
       const numbers = Object.values(sc.supplier_part_numbers ?? {}).flat() as string[];
       const mpn = typeof sc.manufacturer_part_number === "string" && sc.manufacturer_part_number ? sc.manufacturer_part_number : undefined;
-      return { ref: sc.name, value: valueOf(sc), footprint, partNumber: mpn, supplierPart: numbers[0], side: pcb.layer === "bottom" ? "bottom" : "top" } satisfies PartInfo;
+      return {
+        ref: sc.name,
+        value: valueOf(sc),
+        footprint,
+        partNumber: mpn,
+        supplierPart: numbers[0],
+        side: pcb.layer === "bottom" ? "bottom" : "top",
+        // A component with doNotPlace, such as a test pad, stays on the board but out of the BOM.
+        ...(pcb.do_not_place === true ? { dnp: true } : {}),
+      } satisfies PartInfo;
     });
 }
 

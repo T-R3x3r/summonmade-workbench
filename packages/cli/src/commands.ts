@@ -217,6 +217,7 @@ apiCommand(["webhooks", "delete"], "Keys and webhooks", "deleteWebhook", ["id:we
 // ---------------------------------------------------------------------------------------------- orders
 
 apiCommand(["catalog"], "Orders", "getCatalog", [], views.catalog);
+apiCommand(["catalog", "options"], "Orders", "getCatalogOptions", ["process"]);
 apiCommand(["orders", "list"], "Orders", "listOrders", [], views.orders);
 apiCommand(["orders", "create"], "Orders", "createOrder", [], (d) => views.order(d));
 apiCommand(["orders", "get"], "Orders", "getOrder", ["id:order"], views.orderDetail);

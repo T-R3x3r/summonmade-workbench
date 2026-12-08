@@ -19,6 +19,9 @@ import { VERSION } from "./version";
  * a picture. Platform tools use the sign-in of the CLI (summonmade login) or SUMMONMADE_API_KEY.
  */
 
+/** The API operations that work without a sign-in. */
+const WITHOUT_SIGN_IN = new Set(["agentSignUp", "getCatalog", "getCatalogOptions"]);
+
 export interface ServeOptions {
   url?: string;
   apiKey?: string;
@@ -237,7 +240,7 @@ export function createServer(options: ServeOptions = {}) {
       },
       (async (input: Record<string, unknown>) => {
         const c = clientFor();
-        if (op.id !== "agentSignUp" && op.id !== "getCatalog" && c.signIn().kind === "none")
+        if (!WITHOUT_SIGN_IN.has(op.id) && c.signIn().kind === "none")
           return failure("Not signed in to Summonmade. Run `summonmade login` in a terminal, or set SUMMONMADE_API_KEY, then try again.");
         try {
           return await callTool(c, op, input ?? {});

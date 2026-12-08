@@ -126,6 +126,20 @@ summonmade catalog
 
 API: `getCatalog`.
 
+### summonmade catalog options
+
+List the choices of a process: the fields of an order part, the materials with their finishes, colors, layers and thicknesses, the factory's advanced board options or stencil sizes, and the rules of the factory's order form. No sign-in needed.
+
+```sh
+summonmade catalog options <process>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--material <string>` | 3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors). |
+
+API: `getCatalogOptions`.
+
 ### summonmade orders list
 
 List the orders in your account, the most recently changed first.
@@ -151,11 +165,13 @@ summonmade orders create
 | Flag | What it does |
 | --- | --- |
 | `--title <string>` | Required. A short name for the order, as people call the product or the part. |
-| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
+| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
 | `--quantity <number>` | The number of pieces of each part. |
-| `--board <json>` | For an order of one circuit board: the mask and silkscreen colors, the thickness and the copper weight. |
+| `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
+| `--stencil <json>` | For an order of one stencil: how the stencil is made. |
+| `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
 | `--parts <json>` | The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part. |
 | `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. The ISO country code of the delivery address. |
 | `--notes <string>` | Anything else the maker should know: color, tolerances, threads. |
@@ -184,11 +200,13 @@ summonmade orders update <order>
 | Flag | What it does |
 | --- | --- |
 | `--title <string>` | Required. A short name for the order, as people call the product or the part. |
-| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
+| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
 | `--quantity <number>` | The number of pieces of each part. |
-| `--board <json>` | For an order of one circuit board: the mask and silkscreen colors, the thickness and the copper weight. |
+| `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
+| `--stencil <json>` | For an order of one stencil: how the stencil is made. |
+| `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
 | `--parts <json>` | The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part. |
 | `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. The ISO country code of the delivery address. |
 | `--notes <string>` | Anything else the maker should know: color, tolerances, threads. |
