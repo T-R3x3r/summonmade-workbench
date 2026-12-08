@@ -1,0 +1,62 @@
+{
+  "name": "@summonmade/pcb",
+  "version": "0.1.0",
+  "description": "The Summonmade PCB editor: board document with edit history, live checks against a factory profile, walkaround router, pour refill, 3D view, Gerber, BOM and pick-and-place export, KiCad import facts.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/T-R3x3r/summonmade-workbench.git",
+    "directory": "packages/pcb"
+  },
+  "homepage": "https://summonmade.com/open-source/",
+  "keywords": [
+    "pcb",
+    "pcb-editor",
+    "tscircuit",
+    "circuit-json",
+    "gerber",
+    "kicad",
+    "drc",
+    "autorouter"
+  ],
+  "exports": {
+    "./editor": "./src/editor/index.ts",
+    "./editor/core": "./src/editor/core/index.ts",
+    "./editor/react": "./src/editor/react.ts",
+    "./*": "./src/*.ts"
+  },
+  "files": [
+    "src",
+    "examples"
+  ],
+  "scripts": {
+    "test": "node ../../scripts/test.mjs packages/pcb/test"
+  },
+  "dependencies": {
+    "@flatten-js/core": "^1.6.16",
+    "@tscircuit/capacity-autorouter": "^0.0.1169",
+    "@tscircuit/checks": "^0.0.286",
+    "@tscircuit/circuit-json-util": "^0.0.137",
+    "@tscircuit/manifold-2d": "^0.0.8",
+    "@tscircuit/math-utils": "^0.0.39",
+    "@tscircuit/soup-util": "^0.0.41",
+    "circuit-json": "^0.0.565",
+    "circuit-json-to-connectivity-map": "^0.0.38",
+    "circuit-json-to-gerber": "^0.0.128",
+    "circuit-json-to-kicad": "^0.0.283",
+    "circuit-json-to-pnp-csv": "^0.0.23",
+    "circuit-to-svg": "^0.0.475",
+    "earcut": "^3.2.4",
+    "format-si-unit": "^0.0.12",
+    "graphics-debug": "^0.0.99",
+    "kicad-to-circuit-json": "^0.0.164",
+    "kicadts": "^0.0.66",
+    "schematic-symbols": "^0.0.251",
+    "three": "^0.187.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

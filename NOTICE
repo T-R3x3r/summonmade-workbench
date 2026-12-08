@@ -1,0 +1,14 @@
+Summonmade Workbench
+Copyright 2026 Summonmade
+
+This product includes software developed at Summonmade (https://summonmade.com/).
+
+The names Summonmade and Summonmade Workbench, the Summonmade logo (the box with the
+letters S and M) and the Summonmade Sans font are trademarks of Summonmade. The Apache
+License 2.0 of this repository does not grant permission to use them, except to
+describe the origin of the work. The desktop app loads the font from summonmade.com
+and does not include the font files.
+
+The bundled CLI and the desktop app include third-party packages under their own
+licenses (MIT, ISC, Apache 2.0 and BSD). The build writes their license notices next
+to the bundle (dist/**/*.LEGAL.txt).

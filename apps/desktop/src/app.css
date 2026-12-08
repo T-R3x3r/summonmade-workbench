@@ -1,0 +1,155 @@
+/*
+ * The desktop app in the Summonmade style: black, white and the kraft accent, 1 px lines, boxy
+ * shapes, buttons with two corners cut on the angle of the logo box, and Summonmade Sans from
+ * summonmade.com (the system font without the network).
+ */
+@font-face {
+  font-family: "Summonmade Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://summonmade.com/fonts/summonmade-sans-regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Summonmade Sans";
+  font-weight: 700;
+  font-display: swap;
+  src: url("https://summonmade.com/fonts/summonmade-sans-bold.woff2") format("woff2");
+}
+
+:root {
+  --bg: #ffffff;
+  --surface: #f5f5f4;
+  --surface-2: #ebebe9;
+  --line: #e4e4e1;
+  --line-strong: #cfcfcb;
+  --text: #0b0b0c;
+  --text-2: #57565c;
+  --danger: #b42318;
+  --accent: #956c40;
+  --accent-hover: #805c37;
+  --accent-text: #805d37;
+  --on-accent: #ffffff;
+  --chrome-hover: rgba(0, 0, 0, 0.06);
+  --chrome-active: rgba(0, 0, 0, 0.1);
+  --font: "Summonmade Sans", ui-sans-serif, system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --cut: 10px;
+  --cut-x: calc(var(--cut) * 60 / 34);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #000000;
+  --surface: #0c0c0e;
+  --surface-2: #17171a;
+  --line: #232327;
+  --line-strong: #36363c;
+  --text: #f4f4f5;
+  --text-2: #a7a7af;
+  --danger: #ff8a82;
+  --accent-text: #d9b07a;
+  --chrome-hover: rgba(255, 255, 255, 0.08);
+  --chrome-active: rgba(255, 255, 255, 0.12);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 400 15px/1.55 var(--font); letter-spacing: 0.01em; -webkit-font-smoothing: antialiased; }
+h1 { font-size: 26px; line-height: 1.2; letter-spacing: 0; margin: 0 0 8px; }
+h2 { font-size: 15px; margin: 24px 0 8px; }
+p { margin: 0 0 12px; }
+.muted { color: var(--text-2); }
+.small { font-size: 13px; }
+.danger { color: var(--danger); }
+.pad { padding: 28px 32px; }
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; transition: background 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary, .quiet {
+  min-height: 34px;
+  padding: 0 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - var(--cut-x)) 0, 100% var(--cut), 100% 100%, var(--cut-x) 100%, 0 calc(100% - var(--cut)));
+}
+.primary { background: var(--accent); color: var(--on-accent); }
+.primary:hover { background: var(--accent-hover); }
+.primary.large { min-height: 46px; padding: 0 28px; font-size: 16px; }
+.quiet { background: var(--surface-2); color: var(--text); font-weight: 400; }
+.quiet:hover, .quiet.on { background: var(--line-strong); }
+.link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+input[type="search"], select { min-height: 36px; border: 1px solid var(--line-strong); background: var(--bg); padding: 0 12px; border-radius: 0; }
+input[type="search"] { flex: 1; min-width: 0; }
+
+.app { display: grid; grid-template-rows: 48px auto minmax(0, 1fr); height: 100%; }
+
+/*
+ * The top bar is also the title bar of the window. The free areas carry data-tauri-drag-region:
+ * a drag moves the window, a double-click maximizes or restores the window. On macOS the native
+ * traffic lights sit at the left of the bar; on Windows and Linux the app draws the window
+ * buttons at the right.
+ */
+.bar { display: flex; align-items: center; gap: 8px; padding: 0 0 0 16px; border-bottom: 1px solid var(--line); min-width: 0; user-select: none; -webkit-user-select: none; }
+.bar.macos { padding: 0 16px 0 84px; }
+.bar .primary, .bar .quiet { min-height: 32px; padding: 0 14px; }
+.brand { font-size: 15px; white-space: nowrap; cursor: default; }
+.folder { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.spacer { flex: 1; align-self: stretch; }
+.theme-select { min-height: 32px; padding: 0 8px; margin-left: 4px; border-color: var(--line); background: var(--bg); font-size: 14px; cursor: pointer; }
+
+.window-buttons { display: flex; align-self: stretch; margin-left: 4px; }
+.window-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  color: var(--text);
+  transition: background 0.1s linear, color 0.1s linear;
+}
+.window-button svg { fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.window-button.close svg { shape-rendering: geometricPrecision; }
+/* .is-hovered: the Windows 11 snap layouts area over the maximize button reports the hover. */
+.window-button:hover, .window-button.is-hovered { background: var(--chrome-hover); }
+.window-button:active { background: var(--chrome-active); }
+.window-button.close:hover { background: #c42b1c; color: #ffffff; }
+.window-button.close:active { background: #c84031; color: #ffffff; }
+.window-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.error-line { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--danger); }
+
+.work { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); min-height: 0; }
+.files { border-right: 1px solid var(--line); overflow: auto; padding-bottom: 24px; }
+.files h2 { margin: 18px 16px 6px; font-size: 13px; color: var(--text-2); }
+.files ul { list-style: none; margin: 0; padding: 0; }
+.file { display: flex; width: 100%; gap: 10px; align-items: baseline; padding: 7px 16px; text-align: left; }
+.file:hover { background: var(--surface); }
+.file.on { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+.file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .state { flex: none; font-size: 13px; color: var(--text-2); }
+.file .state.fails, .file .state.not-read { color: var(--danger); }
+.view { min-width: 0; min-height: 0; overflow: auto; }
+
+.empty { display: grid; place-content: center; justify-items: center; gap: 4px; padding: 48px 24px; text-align: center; max-width: 640px; margin: 0 auto; height: 100%; }
+.empty h1 { font-size: 34px; }
+.empty p { color: var(--text-2); margin-bottom: 24px; }
+.recent { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 6px; font-size: 14px; }
+
+.title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.title-row h1 { margin: 0 auto 0 0; overflow-wrap: anywhere; }
+.verdict { max-width: 72ch; }
+.notes { margin: 0; padding-left: 20px; max-width: 80ch; }
+.notes li + li { margin-top: 6px; }
+table { border-collapse: collapse; width: 100%; max-width: 1100px; font-size: 14px; }
+th { text-align: left; font-weight: 700; color: var(--text-2); font-size: 13px; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+
+.rules { overflow: auto; height: 100%; }
+.filters { display: flex; gap: 10px; margin: 18px 0; max-width: 1100px; }
+
+.board { position: relative; height: 100%; }
+.board .pcb-editor { height: 100%; }
+.board-note { position: absolute; left: 16px; bottom: 12px; margin: 0; padding: 6px 12px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

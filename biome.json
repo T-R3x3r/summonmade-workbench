@@ -1,0 +1,49 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+	"files": {
+		"includes": [
+			"packages/**",
+			"apps/**",
+			"scripts/**",
+			"!**/dist",
+			"!**/node_modules",
+			"!**/src-tauri/target",
+			"!**/src-tauri/gen",
+			"!**/*.json"
+		]
+	},
+	"formatter": { "enabled": false },
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": { "useExhaustiveDependencies": "off" },
+			"security": { "noDangerouslySetInnerHtml": "off" },
+			"style": {
+				"noNonNullAssertion": "off",
+				"useTemplate": "off",
+				"noParameterAssign": "off",
+				"noDescendingSpecificity": "off",
+				"useExponentiationOperator": "off"
+			},
+			"suspicious": {
+				"noExplicitAny": "off",
+				"noAssignInExpressions": "off",
+				"noControlCharactersInRegex": "off",
+				"noArrayIndexKey": "off",
+				"noShadowRestrictedNames": "off",
+				"useIterableCallbackReturn": "off",
+				"noImplicitAnyLet": "off"
+			},
+			"complexity": {
+				"noForEach": "off",
+				"useLiteralKeys": "off",
+				"noBannedTypes": "off",
+				"noCommaOperator": "off",
+				"useOptionalChain": "off",
+				"noImportantStyles": "off"
+			},
+			"a11y": { "preset": "none" }
+		}
+	}
+}

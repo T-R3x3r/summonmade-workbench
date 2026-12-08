@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to release, for example v0.1.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  cli:
+    name: CLI package
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - id: tag
+        run: echo "tag=${{ inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: node packages/cli/scripts/smoke.mjs
+      - name: Pack the CLI
+        run: |
+          npm pack --workspace summonmade --pack-destination .
+          mv summonmade-*.tgz summonmade.tgz
+      - name: Release notes from the changelog
+        run: node scripts/release-notes.mjs "${{ steps.tag.outputs.tag }}" > notes.md
+      - name: Make the release (draft until the installers are added)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" summonmade.tgz --clobber
+          else
+            gh release create "$tag" summonmade.tgz --draft --title "Summonmade Workbench ${tag#v}" --notes-file notes.md
+          fi
+
+  desktop:
+    name: Desktop app (${{ matrix.name }})
+    needs: cli
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            bundle: target/release/bundle
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin
+            bundle: target/universal-apple-darwin/release/bundle
+          - name: Linux
+            os: ubuntu-22.04
+            bundle: target/release/bundle
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.cli.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - name: System libraries (Linux)
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - name: Build the app and the installers (unsigned)
+        run: npm run tauri --workspace summonmade-desktop -- build ${{ matrix.args }}
+      - name: Add the installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          dir="apps/desktop/src-tauri/${{ matrix.bundle }}"
+          files=("$dir"/msi/*.msi "$dir"/nsis/*.exe "$dir"/dmg/*.dmg "$dir"/deb/*.deb "$dir"/rpm/*.rpm "$dir"/appimage/*.AppImage)
+          if [ ${#files[@]} -eq 0 ]; then echo "No installers found in $dir"; exit 1; fi
+          gh release upload "${{ needs.cli.outputs.tag }}" "${files[@]}" --clobber
+
+  publish:
+    name: Publish the release
+    needs: [cli, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make the release public
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "${{ needs.cli.outputs.tag }}" --draft=false --latest

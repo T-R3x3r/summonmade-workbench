@@ -1,0 +1,4 @@
+Designator,Mid X,Mid Y,Layer,Rotation
+C1,10.0mm,15.0mm,Top,0
+C2,12.0mm,15.0mm,Top,90
+U1,30.0mm,15.0mm,Top,180

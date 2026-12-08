@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://summonmade.com/schemas/factory-profile-1.json",
+  "title": "Summonmade factory profile",
+  "description": "The manufacturing rules of one factory: limits, advice and facts per process, each with its conditions and its source.",
+  "type": "object",
+  "required": ["format", "id", "title", "version", "sources", "defaults", "materials", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": { "const": "summonmade.factory-profile/1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "description": "The profile id. Checks show it to people; it never names the factory." },
+    "title": { "type": "string" },
+    "version": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day of the last change of a rule." },
+    "description": { "type": "string" },
+    "sources": {
+      "type": "object",
+      "description": "The pages that the rules come from, by a short key.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["url", "read"],
+        "additionalProperties": false,
+        "properties": {
+          "url": { "type": ["string", "null"], "description": "The public address of the page, or null." },
+          "read": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The day the page was read." },
+          "updated": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "The last change that the page shows." },
+          "title": { "type": "string" }
+        }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "description": "The conditions that a check uses when the design does not say, per process.",
+      "propertyNames": { "$ref": "#/$defs/process" },
+      "additionalProperties": { "$ref": "#/$defs/context" }
+    },
+    "materials": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/process" },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "name", "aliases"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+            "name": { "type": "string" },
+            "technology": { "enum": ["sla", "mjf", "sls", "slm", "fdm"] },
+            "class": { "type": "string" },
+            "aliases": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+$" }, "description": "Other spellings: lower case letters and digits only." }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "process": { "enum": ["pcb", "pcb-assembly", "3d-print", "cnc", "sheet-metal"] },
+    "scalar": { "type": ["number", "string", "boolean"] },
+    "condition": {
+      "description": "A value, a list of values (one of them), or a range.",
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "type": "array", "items": { "$ref": "#/$defs/scalar" }, "minItems": 1 },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "number", "description": "At least this value." },
+            "max": { "type": "number", "description": "At most this value." },
+            "above": { "type": "number", "description": "More than this value." },
+            "below": { "type": "number", "description": "Less than this value." }
+          }
+        }
+      ]
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/scalar" }
+    },
+    "size": {
+      "description": "A length, a box (sides from the largest to the smallest), or a list of boxes of which one must fit.",
+      "oneOf": [
+        { "type": "number" },
+        { "type": "array", "items": { "type": "number" }, "minItems": 1 },
+        { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 1 }, "minItems": 1 }
+      ]
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "process", "title", "kind", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$", "description": "Rules with one id are variants; the first variant whose conditions match applies." },
+        "process": { "$ref": "#/$defs/process" },
+        "title": { "type": "string", "description": "A short name for people, without the factory name." },
+        "kind": { "enum": ["limit", "advice", "info"], "description": "limit: a design outside fails. advice: a design outside gets a warning. info: a fact without a check." },
+        "min": { "$ref": "#/$defs/size" },
+        "max": { "$ref": "#/$defs/size" },
+        "recommended": { "type": "number" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/scalar" }, "minItems": 1 },
+        "value": { "$ref": "#/$defs/scalar" },
+        "params": { "type": "object", "additionalProperties": { "type": "number" } },
+        "table": { "type": "array", "items": { "type": "object", "additionalProperties": { "type": "number" } }, "minItems": 1 },
+        "unit": { "type": "string" },
+        "when": { "type": "object", "additionalProperties": { "$ref": "#/$defs/condition" } },
+        "source": { "type": "string", "description": "A key of sources." },
+        "quote": { "type": "string", "description": "The words of the source, for audit. A quote that ends in \"(paraphrased)\" gives the meaning of the source in other words." },
+        "status": { "enum": ["confirmed", "conflict", "assumed"], "description": "confirmed (the default): the source states the value. conflict: two sources differ; the rule uses the stricter or the more recent one. assumed: no source gives the value." },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

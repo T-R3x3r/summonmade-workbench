@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions about an order
+    url: https://summonmade.com/docs/
+    about: Read the docs, or write to support@summonmade.com about an order.
+  - name: Security problem
+    url: https://github.com/T-R3x3r/summonmade-workbench/security/advisories/new
+    about: Report security problems privately.

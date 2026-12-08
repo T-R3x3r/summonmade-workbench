@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work as the docs say.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command or the steps, what you expected and what you saw. Paste the output with --json when you can.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `summonmade --version`, or the version of the desktop app.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - CLI
+        - MCP server
+        - Desktop app
+        - File checks
+        - PCB editor or board checks
+        - Factory profile
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system and Node.js version.
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: A small design file that shows the problem helps most. Remove anything private first.

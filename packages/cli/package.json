@@ -1,0 +1,51 @@
+{
+  "name": "summonmade",
+  "version": "0.1.0",
+  "description": "Order custom PCBs, PCB assembly, 3D prints, CNC and sheet-metal parts from the terminal, check design files against the factory rules, and give AI agents a local MCP server.",
+  "keywords": [
+    "pcb",
+    "pcb-assembly",
+    "3d-printing",
+    "cnc",
+    "sheet-metal",
+    "kicad",
+    "gerber",
+    "dfm",
+    "mcp",
+    "mcp-server",
+    "cli",
+    "hardware",
+    "manufacturing",
+    "ai-agents"
+  ],
+  "license": "Apache-2.0",
+  "homepage": "https://summonmade.com/open-source/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/T-R3x3r/summonmade-workbench.git",
+    "directory": "packages/cli"
+  },
+  "bugs": "https://github.com/T-R3x3r/summonmade-workbench/issues",
+  "type": "module",
+  "bin": {
+    "summonmade": "dist/summonmade.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node ../../scripts/test.mjs packages/cli/test",
+    "update-openapi": "node scripts/update-openapi.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@summonmade/pcb": "0.1.0",
+    "@summonmade/workbench-core": "0.1.0"
+  }
+}

@@ -1,0 +1,5335 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Summonmade API",
+    "version": "1",
+    "description": "Order custom parts: start an order, upload the design files, send it to the quote, and follow it. People and agents use the same API."
+  },
+  "servers": [
+    {
+      "url": "https://summonmade.com"
+    }
+  ],
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "paths": {
+    "/api/v1/agents/sign-up": {
+      "post": {
+        "operationId": "agentSignUp",
+        "summary": "Make an account for an agent and get the API key. No sign-in needed.",
+        "description": "The account can design, check parts and get quotes at once. Only a person pays, so an order needs a claimed account. With humanEmail, Summonmade emails that person a code to claim it.",
+        "tags": [
+          "agents"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentSignUp"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedUp"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "operationId": "getAccount",
+        "summary": "Read the account of the key or the session: the ID, and whether a person has claimed the account.",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/claim": {
+      "post": {
+        "operationId": "claimAccount",
+        "summary": "Email a person the code that gives them this agent's account.",
+        "description": "The code works for 10 minutes. A new claim replaces the code of an earlier one.",
+        "tags": [
+          "agents"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Claim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agents/claim/verify": {
+      "post": {
+        "operationId": "verifyClaim",
+        "summary": "Send the code from the person's email. Then the account belongs to that person.",
+        "description": "If the address already has an account, the agent's orders and keys move into it, and the key acts for that account.",
+        "tags": [
+          "agents"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/keys": {
+      "get": {
+        "operationId": "listApiKeys",
+        "summary": "List the API keys of your account.",
+        "tags": [
+          "keys"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createApiKey",
+        "summary": "Make an API key for a script or an agent. The key shows only once.",
+        "tags": [
+          "keys"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewApiKey"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/keys/{id}": {
+      "delete": {
+        "operationId": "deleteApiKey",
+        "summary": "Delete an API key. It stops working at once.",
+        "tags": [
+          "keys"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The key's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^key_[A-Za-z0-9]{16}$",
+              "description": "The key's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog": {
+      "get": {
+        "operationId": "getCatalog",
+        "summary": "List the processes, their materials and finishes, and the delivery countries. No sign-in needed.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalog"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "summary": "List the orders in your account, the most recently changed first.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only the orders with this status.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Only the orders with this status.",
+              "type": "string",
+              "enum": [
+                "draft",
+                "quoting",
+                "quoted",
+                "paid",
+                "in_production",
+                "shipped",
+                "delivered",
+                "cancelled"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrder",
+        "summary": "Start an order as a draft. Then upload the files and submit the order for a quote.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}": {
+      "get": {
+        "operationId": "getOrder",
+        "summary": "Read an order with the assembly guide and every event of the order.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateOrder",
+        "summary": "Change the details of an order before payment: name, process, material, finish, quantity, country, notes.",
+        "description": "Send all the fields, as for a new order. A draft keeps its status; an order in quoting or quoted gets a new quote.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/files/{name}": {
+      "put": {
+        "operationId": "uploadFile",
+        "summary": "Add a design file to a draft order, or replace the file with the same name. Summonmade checks the file at once.",
+        "description": "Send the raw file as the body, with Content-Length and Content-Type. At most 50 MB per file. The answer is the order; the file's check holds what the check found. A failed check blocks submit until the file is replaced or removed. In an order of several parts, give the part's key with ?part=, so that the file becomes a file of that part.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The file name, which is also its address in the order.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "description": "The file name, which is also its address in the order."
+            }
+          },
+          {
+            "name": "part",
+            "in": "query",
+            "required": false,
+            "description": "The key of the part that the file makes, for example \"p2\". Needed in an order of several parts, unless a part already names the file.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The key of the part that the file makes, for example \"p2\". Needed in an order of several parts, unless a part already names the file.",
+              "type": "string",
+              "pattern": "^p\\d{1,2}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "downloadFile",
+        "summary": "Download a file of an order.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The file name, which is also its address in the order.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "description": "The file name, which is also its address in the order."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteFile",
+        "summary": "Remove a file from a draft order.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The file name, which is also its address in the order.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "description": "The file name, which is also its address in the order."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/submit": {
+      "post": {
+        "operationId": "submitOrder",
+        "summary": "Send a draft order with the files to the quote.",
+        "description": "Every file must pass its check, and the order needs the files of its process. The factory reads the files and prices them, which takes about one minute: the order is in quoting until then, and becomes quoted with the factory's price. When the factory cannot make the order as it is, the order becomes a draft again with the event changes_needed, which says what to change. Read the order again, or wait for the webhook event quoted or changes_needed.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/pay": {
+      "post": {
+        "operationId": "payOrder",
+        "summary": "Confirm a quoted order and get the secure payment page.",
+        "description": "Before this call, show the person quote.review (what the factory makes, from which files, and where the parcel goes) and the total, and get a clear yes. Send the confirmed total; when it differs from the current quote, the call answers 409. The answer is a Stripe payment page for the total. A person, or an agent with a card, opens it and pays. When Stripe confirms the payment, the order goes to the factory automatically, and the status, the tracking link and the delivery follow without a person at Summonmade. Only a claimed account can pay. An expired quote gets a new quote first, and the call answers 409 so that you can check the new total.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/cancel": {
+      "post": {
+        "operationId": "cancelOrder",
+        "summary": "Cancel an order before payment.",
+        "description": "A paid order can only be cancelled by Summonmade; write a message on the order instead.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/messages": {
+      "post": {
+        "operationId": "postMessage",
+        "summary": "Write a message on an order: a question, or the answer to a question from Summonmade.",
+        "description": "The message is an event of type message in the order's history.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/instructions": {
+      "get": {
+        "operationId": "getInstructions",
+        "summary": "Read the assembly guide of an order.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructionsResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setInstructions",
+        "summary": "Write the assembly guide of an order, in Markdown. An empty guide removes it.",
+        "description": "The order page shows the guide: headings, numbered steps, lists, links and images by https URL. HTML is not rendered. The agent or the workbench that designed the parts writes it.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInstructions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs": {
+      "get": {
+        "operationId": "listDesigns",
+        "summary": "List the designs in your account, the most recently changed first.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createDesign",
+        "summary": "Start a design: one product, such as a mug or a lamp. Then add the parts.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDesign"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Design"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}": {
+      "get": {
+        "operationId": "getDesign",
+        "summary": "Read a design: its parts with their scripts and meshes, the checks, the assembly guide, the activity and the orders.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Design"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateDesign",
+        "summary": "Change the title, the description or the assembly guide of a design.",
+        "description": "Send only the fields to change. The guide is Markdown with one ## heading per step; an empty guide removes it. Undo takes the change back.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Design"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDesign",
+        "summary": "Delete a design with the parts and the history. Orders made from the design stay.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}": {
+      "put": {
+        "operationId": "setPart",
+        "summary": "Make or change a part: its script, process, material, finish, quantity, color and place in the product.",
+        "description": "Summonmade runs the script with the modeling API, checks the part and the assembled product, and sends the change to every open view. A new part needs process, material and code; for a part that exists, send only what changes. A script that fails changes nothing: the answer is 422 with the error and its line. Undo takes the change back.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPartResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePart",
+        "summary": "Remove a part from a design. Undo brings the part back.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Design"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/undo": {
+      "post": {
+        "operationId": "undoDesign",
+        "summary": "Take back the last change of a design.",
+        "description": "The design keeps its last 60 changes. A new change after an undo clears what redo could make again.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignStep"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/redo": {
+      "post": {
+        "operationId": "redoDesign",
+        "summary": "Make again the last change that undo took back.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignStep"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/order": {
+      "post": {
+        "operationId": "orderDesign",
+        "summary": "Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one parcel.",
+        "description": "Each order has the part's process, material, finish and quantity (times the number of products), the part's STL file, and for a sheet-metal part made with sheet() the DXF of its flat blank. A circuit board made with setBoard gets its Gerber and drill files in a zip, and for assembly its BOM and pick-and-place list; the order notes carry the board options. The quote engine runs at once; get_order shows each price. A failed check blocks the order.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOrderResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}/mesh": {
+      "get": {
+        "operationId": "getPartMesh",
+        "summary": "Download the mesh of a part as binary STL, in millimeters, in the part's own coordinates.",
+        "description": "With ?v=, the mesh of that version, which never changes and can be kept. Without it, the current mesh.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The mesh version, from the part's mesh.version.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The mesh version, from the part's mesh.version.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}/picture": {
+      "get": {
+        "operationId": "getPartPicture",
+        "summary": "Get a picture of one part, 640 × 640 PNG, in the isometric view of the Summonmade drawings.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "description": "The page color behind the picture. Without it, light.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The page color behind the picture. Without it, light.",
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/picture": {
+      "get": {
+        "operationId": "getDesignPicture",
+        "summary": "Get a picture of the assembled design, 640 × 640 PNG, in the isometric view of the Summonmade drawings.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "description": "The page color behind the picture. Without it, light.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The page color behind the picture. Without it, light.",
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}/board": {
+      "put": {
+        "operationId": "setBoard",
+        "summary": "Make or change the circuit board of a part: from tscircuit code, from a KiCad project, or new options and a new place.",
+        "description": "Summonmade compiles the code (or imports the KiCad project), checks the board against the factory profile, makes the board in 3D in the product and sends the change to every open view. Code or kicad replaces the board and its edits; without them, only the options, the name, the quantity or the place change. Code that does not compile, or options that the factory does not make, change nothing: the answer is 422 with the reason. Undo takes the change back.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getBoard",
+        "summary": "Download the board of a part: the Circuit JSON, the options and the numbered findings of the checks.",
+        "description": "With ?v=, the board of that version, which never changes and can be kept. Without it, the current board.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "v",
+            "in": "query",
+            "required": false,
+            "description": "The board version, from the part's board.version.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The board version, from the part's board.version.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}/board/edits": {
+      "post": {
+        "operationId": "editBoard",
+        "summary": "Edit the circuit board of a part: move or turn parts, add traces from pad to pad, autoroute, remove traces, change the options.",
+        "description": "The edits run in order and make one step of the history. Coordinates are millimeters from the board's center, y up; a pad is the part and the pin, such as R1.2 or D1.anode. After the edits the board is checked again. An edit that cannot be made changes nothing: the answer is 422 with the reason.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoardEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}/board/checks": {
+      "get": {
+        "operationId": "checkBoard",
+        "summary": "Read the numbered findings of a board's checks against the factory profile.",
+        "description": "Each finding has its number (the same as on the look image), its severity, the kind of check, the rule of the factory profile, its place on the board and the elements it names. Errors block the order.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/designs/{id}/parts/{part}/board/look": {
+      "get": {
+        "operationId": "getBoardLook",
+        "summary": "Get the look image of a board: a PNG of the board from the top with a numbered square at each finding, and the list of findings.",
+        "tags": [
+          "designs"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The design's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The design's ID."
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "description": "The part's ID: short and stable, such as body, lid or handle.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          {
+            "name": "theme",
+            "in": "query",
+            "required": false,
+            "description": "The page color behind the board. Without it, light.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The page color behind the board. Without it, light.",
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The ticket from the open_designer tool, for the designer inside a chat, which has no cookies.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks": {
+      "get": {
+        "operationId": "listWebhooks",
+        "summary": "List the webhooks of your account.",
+        "tags": [
+          "webhooks"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWebhook",
+        "summary": "Add a webhook: Summonmade posts every change of your orders to its address. The secret shows only once.",
+        "description": "Each delivery is a POST with a WebhookEvent as JSON and the header Summonmade-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"t.body\" with the secret>. Check the signature and that t is recent, then answer 2xx within 10 seconds. A failed delivery is tried again after 30 seconds and after 5 minutes.",
+        "tags": [
+          "webhooks"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWebhook"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/{id}": {
+      "delete": {
+        "operationId": "deleteWebhook",
+        "summary": "Delete a webhook. Deliveries to it stop at once.",
+        "tags": [
+          "webhooks"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The webhook's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^wh_[A-Za-z0-9]{16}$",
+              "description": "The webhook's ID."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Webhook"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "order.updated": {
+      "post": {
+        "summary": "An order changed: the status, a message, a refund or the assembly guide.",
+        "description": "Summonmade posts the event to every webhook of the account. The Summonmade-Signature header is t=<unix seconds>,v1=<hex HMAC-SHA256 of \"t.body\" with the webhook's secret>. Answer with a 2xx status within 10 seconds; failed deliveries are tried 3 times in all.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookEvent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The endpoint received the event."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentSignUp": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The agent's name, such as Claude Code."
+          },
+          "humanEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "The email address of the person who claims the account."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unclaimed",
+              "claim_pending",
+              "claimed"
+            ],
+            "description": "Only a claimed account can pay for orders."
+          },
+          "email": {
+            "description": "The person's address, once a claim has started.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "SignedUp": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "The API key. It shows only once."
+          }
+        },
+        "required": [
+          "account",
+          "apiKey"
+        ]
+      },
+      "Claim": {
+        "type": "object",
+        "properties": {
+          "humanEmail": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "description": "The email address of the person who claims the account."
+          }
+        },
+        "required": [
+          "humanEmail"
+        ]
+      },
+      "ClaimCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "ApiKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "The first characters of the key, to tell keys apart."
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "createdAt",
+          "lastUsedAt"
+        ]
+      },
+      "ApiKeyList": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiKey"
+            }
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      },
+      "NewApiKey": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "What the key is for."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CreatedApiKey": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ApiKey"
+          },
+          "apiKey": {
+            "type": "string",
+            "description": "The API key. It shows only once."
+          }
+        },
+        "required": [
+          "key",
+          "apiKey"
+        ]
+      },
+      "Actor": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "agent",
+              "summonmade"
+            ],
+            "description": "person: signed in on the website. agent: an API key. summonmade: the Summonmade team or the quote engine."
+          },
+          "name": {
+            "type": "string",
+            "description": "The person's name, the name of the agent's API key, or Summonmade."
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ]
+      },
+      "BoardBuild": {
+        "type": "object",
+        "properties": {
+          "maskColor": {
+            "type": "string",
+            "enum": [
+              "green",
+              "purple",
+              "red",
+              "yellow",
+              "blue",
+              "white",
+              "black"
+            ],
+            "description": "The solder mask color."
+          },
+          "silkscreen": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ],
+            "description": "The silkscreen color: white, or black on a white or yellow mask."
+          },
+          "thicknessMm": {
+            "type": "number",
+            "minimum": 0.4,
+            "maximum": 2,
+            "description": "The board thickness in millimetres: 0.4, 0.6, 0.8, 1.0, 1.2, 1.6 (standard) or 2.0."
+          },
+          "copperOz": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 5,
+            "description": "The copper weight of the outer layers in ounces: 1 (standard) or 2."
+          }
+        },
+        "required": [
+          "maskColor",
+          "silkscreen",
+          "thicknessMm",
+          "copperOz"
+        ],
+        "description": "How a circuit board is made. Without it, the board has a green mask, white silkscreen, 1.6 mm and 1 oz copper."
+      },
+      "NewPart": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A short name for the part, for example \"Front panel\"."
+          },
+          "process": {
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly",
+              "3d-print",
+              "cnc",
+              "sheet-metal"
+            ],
+            "description": "How the part is made."
+          },
+          "material": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote."
+          },
+          "finish": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "The surface finish, for example \"ENIG\" or \"Anodized\". Empty for the standard finish of the process."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "The number of pieces of each part."
+          },
+          "board": {
+            "description": "For the processes pcb and pcb-assembly: the mask and silkscreen colors, the thickness and the copper weight.",
+            "$ref": "#/components/schemas/BoardBuild"
+          },
+          "files": {
+            "description": "The names of the order files that make this part. Upload each file to the order with PUT /api/v1/orders/{id}/files/{name}?part={part id}, or name it here.",
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "description": "The file name, which is also its address in the order."
+            }
+          }
+        },
+        "required": [
+          "name",
+          "process",
+          "material",
+          "quantity"
+        ]
+      },
+      "NewOrder": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A short name for the order, as people call the product or the part."
+          },
+          "process": {
+            "description": "How the part is made, for an order of one part. An order of several parts gives parts instead.",
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly",
+              "3d-print",
+              "cnc",
+              "sheet-metal"
+            ]
+          },
+          "material": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote."
+          },
+          "finish": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "The surface finish, for example \"ENIG\" or \"Anodized\". Empty for the standard finish of the process."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "The number of pieces of each part."
+          },
+          "board": {
+            "description": "For an order of one circuit board: the mask and silkscreen colors, the thickness and the copper weight.",
+            "$ref": "#/components/schemas/BoardBuild"
+          },
+          "parts": {
+            "description": "The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part.",
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NewPart"
+            }
+          },
+          "shipCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "MT",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK",
+              "US",
+              "GB"
+            ],
+            "description": "The ISO country code of the delivery address."
+          },
+          "notes": {
+            "description": "Anything else the maker should know: color, tolerances, threads.",
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "title",
+          "shipCountry"
+        ]
+      },
+      "FileCheck": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "False when the file cannot be made as it is. A failed check blocks submit."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mesh",
+              "gerber",
+              "bom",
+              "placement",
+              "step",
+              "dxf",
+              "pdf"
+            ],
+            "description": "mesh: STL or 3MF. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV files for assembly. step: a 3D CAD model. dxf: a flat drawing. pdf: a drawing."
+          },
+          "format": {
+            "type": "string",
+            "description": "The format that the check found, for example \"Binary STL\"."
+          },
+          "summary": {
+            "type": "string",
+            "description": "What the check found, in one or two sentences."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why the file fails, and what to change. Empty when the file passes."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Things to look at that do not block the order."
+          },
+          "sizeMm": {
+            "description": "The size in millimetres: x, y and z for a part, width and height for a board or a flat drawing.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "volumeCm3": {
+            "description": "The volume of the material, in cubic centimetres.",
+            "type": "number"
+          },
+          "triangles": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "closed": {
+            "description": "True when the mesh is closed: every edge joins exactly two faces.",
+            "type": "boolean"
+          },
+          "parts": {
+            "description": "The number of separate parts or bodies in the file.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "units": {
+            "description": "The length unit that the file declares, for example \"mm\" or \"inch\".",
+            "type": "string"
+          },
+          "layers": {
+            "description": "The board layers, from the file names, or the layers of a drawing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "copperLayers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "outline": {
+            "description": "True when the zip has a board outline layer.",
+            "type": "boolean"
+          },
+          "drill": {
+            "description": "True when the zip has a drill file.",
+            "type": "boolean"
+          },
+          "columns": {
+            "description": "The column names of a CSV file.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "description": "The data rows of a CSV file.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "components": {
+            "description": "The number of components to place on one board.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "componentCostCents": {
+            "description": "The component cost of one board in US cents, when the BOM has a unit price on every line.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "profile": {
+            "description": "The factory profile that the check used, for example \"standard 2026-12-03\".",
+            "type": "string"
+          },
+          "rules": {
+            "description": "The rules of the factory profile that the check tested, with the measured value and the limit.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The rule id in the factory profile, for example \"pcb.hole.size\"."
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "warn",
+                    "fail"
+                  ]
+                },
+                "measured": {
+                  "description": "The value that the check measured.",
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "limit": {
+                  "description": "The limit of the rule.",
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "kind",
+          "format",
+          "summary",
+          "problems",
+          "warnings"
+        ]
+      },
+      "OrderFile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+            "description": "The file name, which is also its address in the order."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Bytes."
+          },
+          "type": {
+            "type": "string",
+            "description": "The media type the file was uploaded with."
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileCheck"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The result of the automatic check of the file; null when the file has not been checked."
+          }
+        },
+        "required": [
+          "name",
+          "size",
+          "type",
+          "uploadedAt",
+          "check"
+        ]
+      },
+      "QuoteLine": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "parts",
+              "shipping",
+              "service",
+              "taxes"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "\"Parts\", \"Shipping\", \"Service\" or \"Taxes and duties\"."
+          },
+          "detail": {
+            "type": "string",
+            "description": "How the amount comes about."
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "US cents."
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "detail",
+          "amountCents"
+        ]
+      },
+      "Quote": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuoteLine"
+            },
+            "description": "Parts, Shipping, Service, and Taxes and duties."
+          },
+          "totalCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The total in US cents: the amount that you pay."
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "estimate": {
+            "type": "boolean",
+            "description": "True when a line holds an estimate, such as US import duties."
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "description": "The quote can be paid until this time. After it, the order gets a new quote."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "type": "string",
+            "enum": [
+              "engine",
+              "factory",
+              "summonmade"
+            ],
+            "description": "engine: estimated from the price tables. factory: the factory's live price for the files, with the Summonmade service fee and the taxes. summonmade: set by the Summonmade team."
+          },
+          "prices": {
+            "type": "string",
+            "description": "The version of the price tables that the quote used."
+          },
+          "note": {
+            "type": "string",
+            "description": "A note from Summonmade about the quote; empty when there is none."
+          },
+          "review": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the factory makes and sends, line by line: the parts, each file with its size, the delivery and the total. Show these lines to the person before payment."
+          }
+        },
+        "required": [
+          "lines",
+          "totalCents",
+          "currency",
+          "estimate",
+          "validUntil",
+          "createdAt",
+          "by",
+          "prices",
+          "note",
+          "review"
+        ]
+      },
+      "Address": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "line1",
+          "line2",
+          "postalCode",
+          "city",
+          "state",
+          "country",
+          "phone"
+        ]
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "const": "USD"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "stripe",
+              "test"
+            ],
+            "description": "stripe: paid on the Stripe payment page. test: the local test checkout."
+          },
+          "reference": {
+            "type": "string",
+            "description": "The ID of the payment at Stripe."
+          },
+          "live": {
+            "type": "boolean",
+            "description": "True for a real payment. False for Stripe's test mode and the local test checkout: such an order goes to the simulated factory."
+          }
+        },
+        "required": [
+          "paidAt",
+          "amountCents",
+          "currency",
+          "method",
+          "reference",
+          "live"
+        ]
+      },
+      "Tracking": {
+        "type": "object",
+        "properties": {
+          "carrier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The carrier, for example \"DHL Express\"."
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The tracking number."
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri",
+            "description": "The carrier's tracking page for this parcel."
+          }
+        },
+        "required": [
+          "carrier",
+          "number",
+          "url"
+        ]
+      },
+      "Refund": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "amountCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "amountCents",
+          "note"
+        ]
+      },
+      "Part": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The part's key in the order, for example \"p1\"."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A short name for the part, for example \"Front panel\"."
+          },
+          "process": {
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly",
+              "3d-print",
+              "cnc",
+              "sheet-metal"
+            ],
+            "description": "How the part is made."
+          },
+          "material": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote."
+          },
+          "finish": {
+            "type": "string",
+            "description": "The surface finish; empty for the standard finish of the process."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "The number of pieces of each part."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "description": "The file name, which is also its address in the order."
+            },
+            "description": "The names of the order files that make this part. In an order of one part, every file of the order belongs to the part."
+          },
+          "board": {
+            "description": "For a circuit board: the mask and silkscreen colors, the thickness and the copper weight. Without it, the standard board.",
+            "$ref": "#/components/schemas/BoardBuild"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "process",
+          "material",
+          "finish",
+          "quantity",
+          "files"
+        ]
+      },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The order's ID, for example \"SM-7KQ2XW4P\"."
+          },
+          "title": {
+            "type": "string",
+            "description": "A short name for the order."
+          },
+          "parts": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "description": "The parts of the order. They get one quote, one payment and one parcel."
+          },
+          "shipCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "MT",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK",
+              "US",
+              "GB"
+            ],
+            "description": "The ISO country code of the delivery address."
+          },
+          "notes": {
+            "type": "string",
+            "description": "Anything else the maker should know; empty when none was given."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "quoting",
+              "quoted",
+              "paid",
+              "in_production",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "draft: the order takes files. quoting: the quote engine calculates the price. quoted: the quote is ready and the order can be paid. paid: the payment arrived. in_production: the parts are being made. shipped: the parcel is on the way, with tracking. delivered: the parcel arrived. cancelled: the order stopped."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFile"
+            }
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quote"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price, once the quote is ready."
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Payment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shipTo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The delivery address, given on the payment page."
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tracking"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The carrier and the tracking link, once the parcel ships."
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Refund"
+            }
+          },
+          "instructionsUpdatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the assembly guide last changed; null when the order has none."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "parts",
+          "shipCountry",
+          "notes",
+          "status",
+          "files",
+          "quote",
+          "payment",
+          "shipTo",
+          "tracking",
+          "refunds",
+          "instructionsUpdatedAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "OrderEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The event's number in the order; it only grows."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "file_added",
+              "file_removed",
+              "submitted",
+              "quote_review",
+              "changes_needed",
+              "quoted",
+              "confirmed",
+              "paid",
+              "placed",
+              "in_production",
+              "shipped",
+              "delivered",
+              "cancelled",
+              "refunded",
+              "message",
+              "instructions",
+              "note"
+            ],
+            "description": "quote_review: the quote needs a person at Summonmade. changes_needed: the factory cannot make the order as it is; the detail says why, and the order is a draft again. confirmed: the person or the agent confirmed the quote before payment. placed: the order went to the factory, which checks the files before production. message: a question or an answer; the detail holds the text. instructions: the assembly guide changed. note: a remark from Summonmade."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What happened, in words, or the text of a message."
+          },
+          "by": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "quoting",
+              "quoted",
+              "paid",
+              "in_production",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "The status of the order after the event."
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "type",
+          "detail",
+          "by",
+          "status"
+        ]
+      },
+      "Instructions": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "description": "The assembly guide in Markdown."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "$ref": "#/components/schemas/Actor"
+          }
+        },
+        "required": [
+          "markdown",
+          "updatedAt",
+          "by"
+        ]
+      },
+      "NewInstructions": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "maxLength": 100000,
+            "description": "The assembly guide in Markdown: headings, numbered steps, lists, links and images by https URL. HTML is shown as text."
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      },
+      "NewMessage": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "The message: a question, or the answer to a question from Summonmade."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "OrderSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The order's ID, for example \"SM-7KQ2XW4P\"."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "quoting",
+              "quoted",
+              "paid",
+              "in_production",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "draft: the order takes files. quoting: the quote engine calculates the price. quoted: the quote is ready and the order can be paid. paid: the payment arrived. in_production: the parts are being made. shipped: the parcel is on the way, with tracking. delivered: the parcel arrived. cancelled: the order stopped."
+          },
+          "title": {
+            "type": "string",
+            "description": "A short name for the order."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "processes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "pcb",
+                "pcb-assembly",
+                "3d-print",
+                "cnc",
+                "sheet-metal"
+              ],
+              "description": "How the part is made."
+            },
+            "description": "The processes of the order's parts."
+          },
+          "totalCents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The quote total in US cents; null before the quote."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "processes",
+          "totalCents"
+        ]
+      },
+      "OrderDetail": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderEvent"
+            }
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instructions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "events",
+          "instructions"
+        ]
+      },
+      "DesignCheck": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "What the check looks at, for example \"mesh.closed\", \"model.cavity\", \"model.size\", \"model.wall\", \"material.catalog\", \"sheet.flat\", \"fit.collision\", \"fit.gap\", \"order.ready\", or for a circuit board \"board.options\", \"board.assembly\" and \"board.<rule>\" such as \"board.clearance\"."
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "warn",
+              "fail"
+            ],
+            "description": "fail blocks the order; warn is worth a look; pass is fine."
+          },
+          "summary": {
+            "type": "string",
+            "description": "One short sentence that says what the check found."
+          },
+          "part": {
+            "description": "The part, or null for a check of the assembled design.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "summary",
+          "part"
+        ]
+      },
+      "PartMesh": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Grows with each change of the part's geometry; fetch the mesh by it."
+          },
+          "triangles": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "size": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "The size of the bounding box in millimeters: x, y, z."
+          },
+          "min": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "The lowest corner of the bounding box in the part's own coordinates."
+          },
+          "volume": {
+            "type": "number",
+            "description": "Cubic millimeters."
+          },
+          "area": {
+            "type": "number",
+            "description": "Square millimeters."
+          }
+        },
+        "required": [
+          "version",
+          "triangles",
+          "size",
+          "min",
+          "volume",
+          "area"
+        ]
+      },
+      "BoardOptions": {
+        "type": "object",
+        "properties": {
+          "maskColor": {
+            "type": "string",
+            "enum": [
+              "green",
+              "purple",
+              "red",
+              "yellow",
+              "blue",
+              "white",
+              "black"
+            ],
+            "description": "The solder mask color."
+          },
+          "silkscreen": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ],
+            "description": "The silkscreen color."
+          },
+          "finish": {
+            "type": "string",
+            "enum": [
+              "hasl-lead-free",
+              "hasl",
+              "enig",
+              "osp"
+            ],
+            "description": "The surface finish of the pads: hasl-lead-free, hasl, enig or osp."
+          },
+          "thickness": {
+            "type": "number",
+            "description": "The board thickness in millimeters."
+          },
+          "copperOz": {
+            "type": "number",
+            "description": "The copper weight of the outer layers, in ounces per square foot."
+          }
+        },
+        "required": [
+          "maskColor",
+          "silkscreen",
+          "finish",
+          "thickness",
+          "copperOz"
+        ]
+      },
+      "PartBoard": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Grows with each change of the board; fetch the board file by it."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "code",
+              "kicad"
+            ],
+            "description": "Where the board came from: tscircuit code or a KiCad project."
+          },
+          "edits": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Edits since the code ran or the project was imported."
+          },
+          "options": {
+            "$ref": "#/components/schemas/BoardOptions"
+          },
+          "size": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Width and height of the outline in millimeters."
+          },
+          "layers": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "components": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nets": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "openConnections": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Connections that still need copper."
+          },
+          "findings": {
+            "type": "object",
+            "properties": {
+              "errors": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "warnings": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "errors",
+              "warnings"
+            ],
+            "description": "The findings of the checks against the factory profile."
+          }
+        },
+        "required": [
+          "version",
+          "source",
+          "edits",
+          "options",
+          "size",
+          "layers",
+          "components",
+          "nets",
+          "openConnections",
+          "findings"
+        ]
+      },
+      "DesignPart": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "description": "The part's ID: short and stable, such as body, lid or handle."
+          },
+          "name": {
+            "type": "string"
+          },
+          "process": {
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly",
+              "3d-print",
+              "cnc",
+              "sheet-metal"
+            ]
+          },
+          "material": {
+            "type": "string"
+          },
+          "finish": {
+            "type": "string",
+            "description": "Empty for the standard finish of the process."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Pieces per product."
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
+            "description": "A display color such as \"#c3c7cc\"; empty for the color of the material."
+          },
+          "position": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Where the part sits in the assembled product, in millimeters."
+          },
+          "rotation": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "The part's rotation in degrees: about x first, then y, then z."
+          },
+          "code": {
+            "type": "string",
+            "description": "The script that makes the geometry."
+          },
+          "mesh": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartMesh"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "type": "string",
+            "description": "The script's error, or empty."
+          },
+          "board": {
+            "description": "The circuit board of a part with the process pcb or pcb-assembly.",
+            "$ref": "#/components/schemas/PartBoard"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "process",
+          "material",
+          "finish",
+          "quantity",
+          "color",
+          "position",
+          "rotation",
+          "code",
+          "mesh",
+          "error"
+        ]
+      },
+      "DesignActivity": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "by": {
+            "type": "string",
+            "description": "\"person\", an AI app's name, or \"Summonmade\"."
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "text"
+        ]
+      },
+      "Design": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+            "description": "The design's ID."
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignPart"
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignCheck"
+            }
+          },
+          "guide": {
+            "type": "string",
+            "description": "The assembly guide in Markdown, with one ## heading per step; empty until written."
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignActivity"
+            },
+            "description": "The latest changes, newest last."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "part": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "part",
+                "status"
+              ]
+            },
+            "description": "Orders made from the design, newest first."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Grows with every change of the design."
+          },
+          "undo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The changes that undo can take back, newest last."
+          },
+          "redo": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The changes that redo can make again, newest last."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "parts",
+          "checks",
+          "guide",
+          "activity",
+          "orders",
+          "version",
+          "undo",
+          "redo",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "DesignSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DS-[2-9A-HJ-NP-Z]{8}$",
+            "description": "The design's ID."
+          },
+          "title": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "parts",
+          "updatedAt"
+        ]
+      },
+      "DesignList": {
+        "type": "object",
+        "properties": {
+          "designs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DesignSummary"
+            }
+          }
+        },
+        "required": [
+          "designs"
+        ]
+      },
+      "NewDesign": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The product's name, such as Steel mug or Phone stand."
+          },
+          "description": {
+            "description": "What the product is and does, in a few sentences.",
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "DesignChange": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "The new title of the design.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": {
+            "description": "The new description of the design; an empty text removes it.",
+            "type": "string",
+            "maxLength": 2000
+          },
+          "guide": {
+            "description": "The assembly guide in Markdown, with one ## heading per step. An empty guide removes it.",
+            "type": "string",
+            "maxLength": 100000
+          }
+        }
+      },
+      "PartChange": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The part's name, as people call it. Without it, the part ID.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "process": {
+            "description": "How the part is made. A new part needs it.",
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly",
+              "3d-print",
+              "cnc",
+              "sheet-metal"
+            ]
+          },
+          "material": {
+            "description": "The material, such as \"PLA (FDM)\", \"Stainless steel 304\" or \"Aluminium 5052, 2 mm\". GET /api/v1/catalog lists the materials with an automatic price. A new part needs it.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "finish": {
+            "description": "The surface finish; empty for the standard finish of the process.",
+            "type": "string",
+            "maxLength": 80
+          },
+          "quantity": {
+            "description": "Pieces per product. Without it, 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^(#[0-9a-fA-F]{6})?$",
+            "description": "A display color such as \"#c3c7cc\"; empty for the color of the material."
+          },
+          "position": {
+            "description": "Where the part sits in the assembled product: [x, y, z] in millimeters. Without it, [0, 0, 0].",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            }
+          },
+          "rotation": {
+            "description": "The rotation [x, y, z] in degrees, about x first, then y, then z. Without it, [0, 0, 0].",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            }
+          },
+          "code": {
+            "description": "The script that makes the part with the modeling API. A new part needs a script; without a script, the part keeps the current geometry.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "label": {
+            "description": "A few words for the design's history, such as Add a handle.",
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "SetPartResult": {
+        "type": "object",
+        "properties": {
+          "design": {
+            "$ref": "#/components/schemas/Design"
+          },
+          "part": {
+            "$ref": "#/components/schemas/DesignPart"
+          },
+          "changed": {
+            "type": "string",
+            "description": "What the change did, in words."
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the script wrote with console.log."
+          }
+        },
+        "required": [
+          "design",
+          "part",
+          "changed",
+          "logs"
+        ]
+      },
+      "DesignStep": {
+        "type": "object",
+        "properties": {
+          "design": {
+            "$ref": "#/components/schemas/Design"
+          },
+          "label": {
+            "type": "string",
+            "description": "The change that undo took back or redo made again."
+          }
+        },
+        "required": [
+          "design",
+          "label"
+        ]
+      },
+      "DesignOrder": {
+        "type": "object",
+        "properties": {
+          "shipCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "MT",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK",
+              "US",
+              "GB"
+            ],
+            "description": "The ISO country code of the delivery address."
+          },
+          "quantity": {
+            "description": "How many products to make. Each part's quantity is multiplied by it. Without it, 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "parts": {
+            "description": "Only these parts. Without it, every part.",
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "description": "The part's ID: short and stable, such as body, lid or handle."
+            }
+          },
+          "notes": {
+            "description": "Anything else the maker should know, added to the order.",
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "shipCountry"
+        ]
+      },
+      "DesignOrderResult": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "description": "The order of the chosen parts, sent to the quote: one order with every part, for one quote, one payment and one parcel. Empty when no part could be ordered."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "part": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "part",
+                "reason"
+              ]
+            },
+            "description": "Parts that got no order, and why."
+          },
+          "design": {
+            "$ref": "#/components/schemas/Design"
+          }
+        },
+        "required": [
+          "orders",
+          "skipped",
+          "design"
+        ]
+      },
+      "Deleted": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "BoardOptionsChange": {
+        "type": "object",
+        "properties": {
+          "maskColor": {
+            "description": "The solder mask color. Without it, green, or the color that the board has now.",
+            "type": "string",
+            "enum": [
+              "green",
+              "purple",
+              "red",
+              "yellow",
+              "blue",
+              "white",
+              "black"
+            ]
+          },
+          "silkscreen": {
+            "description": "The silkscreen color: white, or black on a white or yellow mask.",
+            "type": "string",
+            "enum": [
+              "white",
+              "black"
+            ]
+          },
+          "finish": {
+            "description": "The surface finish of the pads: hasl-lead-free (standard), hasl, enig (flat gold, for fine pitch) or osp. The factory profile limits the finishes by layers and thickness.",
+            "type": "string",
+            "enum": [
+              "hasl-lead-free",
+              "hasl",
+              "enig",
+              "osp"
+            ]
+          },
+          "thickness": {
+            "description": "The board thickness in millimeters: 0.4, 0.6, 0.8, 1.0, 1.2, 1.6 (standard) or 2.0.",
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 5
+          },
+          "copperOz": {
+            "description": "The copper weight of the outer layers in ounces: 1 (standard), 2, 2.5, 3.5 or 4.5.",
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 5
+          }
+        }
+      },
+      "KicadProject": {
+        "type": "object",
+        "properties": {
+          "pcb": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20971520,
+            "description": "The text of the .kicad_pcb file."
+          },
+          "sch": {
+            "description": "The text of the .kicad_sch file, for the nets and the part values.",
+            "type": "string",
+            "maxLength": 20971520
+          },
+          "pro": {
+            "description": "The text of the .kicad_pro file.",
+            "type": "string",
+            "maxLength": 1000000
+          }
+        },
+        "required": [
+          "pcb"
+        ]
+      },
+      "BoardChange": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "The part's name, such as Main board. Without it, the part ID.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "process": {
+            "description": "pcb-assembly: the factory solders the parts on. pcb: the bare board. Without it, pcb-assembly for a board with parts.",
+            "type": "string",
+            "enum": [
+              "pcb",
+              "pcb-assembly"
+            ]
+          },
+          "material": {
+            "description": "The board material. Without it, \"FR-4\".",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "quantity": {
+            "description": "Boards per product. Without it, 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "position": {
+            "description": "Where the board sits in the assembled product: [x, y, z] in millimeters. The board's center is at its own x 0, y 0, and its bottom side at z 0.",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            }
+          },
+          "rotation": {
+            "description": "The rotation [x, y, z] in degrees, about x first, then y, then z.",
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            }
+          },
+          "code": {
+            "description": "tscircuit code (TSX) that exports the board: export default () => (<board width=\"30mm\" height=\"20mm\">…</board>). Summonmade compiles the code; the code replaces the board and every edit.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "kicad": {
+            "description": "A KiCad project to import instead of code. The project replaces the board and every edit.",
+            "$ref": "#/components/schemas/KicadProject"
+          },
+          "options": {
+            "description": "The board options to change: mask color, silkscreen, surface finish, thickness and copper weight.",
+            "$ref": "#/components/schemas/BoardOptionsChange"
+          },
+          "label": {
+            "description": "A few words for the design's history, such as Add the LED board.",
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "BoardEdit": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "const": "move"
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The part's reference on the board, such as R1, D1 or U2."
+              },
+              "x": {
+                "type": "number",
+                "minimum": -5000,
+                "maximum": 5000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -5000,
+                "maximum": 5000
+              }
+            },
+            "required": [
+              "op",
+              "ref",
+              "x",
+              "y"
+            ],
+            "description": "Moves a part: its center to x, y in millimeters, y up. Traces stay; connect or route again."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "const": "rotate"
+              },
+              "ref": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40,
+                "description": "The part's reference on the board, such as R1, D1 or U2."
+              },
+              "rotation": {
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360,
+                "description": "The rotation in degrees, counterclockwise, such as 0, 90, 180 or 270."
+              }
+            },
+            "required": [
+              "op",
+              "ref",
+              "rotation"
+            ],
+            "description": "Turns a part about the center of the part."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "const": "connect"
+              },
+              "from": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 60,
+                "description": "The first pad: the part and the pin, such as R1.2 or D1.anode."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 60,
+                "description": "The second pad, such as D1.cathode."
+              },
+              "layer": {
+                "description": "The copper layer. Without it, top.",
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom"
+                ]
+              },
+              "width": {
+                "description": "The trace width in millimeters. Without it, the width that the autorouter uses.",
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 5
+              },
+              "corners": {
+                "description": "Corners between the pads, [[x, y], …] in millimeters.",
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -5000,
+                    "maximum": 5000
+                  }
+                }
+              }
+            },
+            "required": [
+              "op",
+              "from",
+              "to"
+            ],
+            "description": "Adds a trace from pad to pad."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "const": "route"
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "description": "Routes every open connection with the autorouter."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "op": {
+                "type": "string",
+                "const": "unroute"
+              },
+              "net": {
+                "description": "Only this net, such as GND. Without it, every net.",
+                "type": "string",
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "op"
+            ],
+            "description": "Removes traces and vias."
+          }
+        ]
+      },
+      "BoardEditRequest": {
+        "type": "object",
+        "properties": {
+          "circuitJson": {
+            "description": "The board after an edit in the board editor of the designer, as Circuit JSON. It replaces the board before the edits run.",
+            "minItems": 1,
+            "maxItems": 200000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "edits": {
+            "description": "The edits, in order. Each call is one step of the history.",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardEdit"
+            }
+          },
+          "options": {
+            "description": "The board options to change: mask color, silkscreen, surface finish, thickness and copper weight.",
+            "$ref": "#/components/schemas/BoardOptionsChange"
+          },
+          "label": {
+            "description": "A few words for the design's history, such as Route the LED board.",
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "BoardFinding": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The finding's number on the look image and in the editor."
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "note"
+            ],
+            "description": "An error blocks the order; a warning is worth a look."
+          },
+          "rule": {
+            "type": "string",
+            "description": "The kind of check, such as \"trace_width\", \"clearance\", \"connectivity\" or \"drill\"."
+          },
+          "profileRule": {
+            "description": "The rule of the factory profile behind the check, such as \"pcb.track.width\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the finding is, in millimeters on the board, y up."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The Circuit JSON elements of the finding."
+          }
+        },
+        "required": [
+          "n",
+          "severity",
+          "rule",
+          "profileRule",
+          "message",
+          "at",
+          "ids"
+        ]
+      },
+      "BoardResult": {
+        "type": "object",
+        "properties": {
+          "design": {
+            "$ref": "#/components/schemas/Design"
+          },
+          "part": {
+            "$ref": "#/components/schemas/DesignPart"
+          },
+          "changed": {
+            "type": "string",
+            "description": "What the change did, in words."
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the code wrote with console.log."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardFinding"
+            }
+          }
+        },
+        "required": [
+          "design",
+          "part",
+          "changed",
+          "logs",
+          "findings"
+        ]
+      },
+      "BoardReport": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The board version that the findings belong to."
+          },
+          "limits": {
+            "type": "string",
+            "description": "The factory limits that the checks used."
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "errors": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "warnings": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "notes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "errors",
+              "warnings",
+              "notes"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardFinding"
+            }
+          }
+        },
+        "required": [
+          "part",
+          "version",
+          "limits",
+          "counts",
+          "findings"
+        ]
+      },
+      "BoardFile": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "const": "summonmade.board/1"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "circuitJson": {
+            "type": "array",
+            "items": {},
+            "description": "The board as Circuit JSON."
+          },
+          "options": {
+            "$ref": "#/components/schemas/BoardOptions"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardFinding"
+            }
+          },
+          "limits": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "version",
+          "circuitJson",
+          "options",
+          "findings",
+          "limits"
+        ]
+      },
+      "OrderList": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderSummary"
+            }
+          }
+        },
+        "required": [
+          "orders"
+        ]
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The payment page. Open it in a browser; it works for one payment of the quote total."
+          },
+          "test": {
+            "type": "boolean",
+            "description": "True for the local test checkout, which takes no money."
+          }
+        },
+        "required": [
+          "url",
+          "test"
+        ]
+      },
+      "PayRequest": {
+        "type": "object",
+        "properties": {
+          "totalCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The quote total in US cents that the person confirmed after reading quote.review. The payment page opens only when it matches the current quote."
+          }
+        },
+        "required": [
+          "totalCents"
+        ]
+      },
+      "InstructionsResult": {
+        "type": "object",
+        "properties": {
+          "instructions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instructions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "instructions"
+        ]
+      },
+      "Catalog": {
+        "type": "object",
+        "properties": {
+          "priceVersion": {
+            "type": "string",
+            "description": "The version of the price tables."
+          },
+          "processes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "process": {
+                  "type": "string",
+                  "enum": [
+                    "pcb",
+                    "pcb-assembly",
+                    "3d-print",
+                    "cnc",
+                    "sheet-metal"
+                  ]
+                },
+                "materials": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The materials that get an automatic quote. Other materials get a quote from a person."
+                },
+                "finishes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The finishes; the first is the standard."
+                },
+                "minQuantity": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The smallest batch; a smaller quantity is made and priced as this batch."
+                },
+                "files": {
+                  "type": "string",
+                  "description": "The files that the process needs."
+                }
+              },
+              "required": [
+                "process",
+                "materials",
+                "finishes",
+                "minQuantity",
+                "files"
+              ]
+            }
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AT",
+                "BE",
+                "BG",
+                "CY",
+                "CZ",
+                "DE",
+                "DK",
+                "EE",
+                "ES",
+                "FI",
+                "FR",
+                "GR",
+                "HR",
+                "HU",
+                "IE",
+                "IT",
+                "LT",
+                "LU",
+                "LV",
+                "MT",
+                "NL",
+                "PL",
+                "PT",
+                "RO",
+                "SE",
+                "SI",
+                "SK",
+                "US",
+                "GB"
+              ]
+            }
+          }
+        },
+        "required": [
+          "priceVersion",
+          "processes",
+          "countries"
+        ]
+      },
+      "WebhookEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "order.updated"
+          },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "event": {
+            "description": "The event that changed the order. Its id grows with each event of the order, so a repeated delivery has the same id.",
+            "$ref": "#/components/schemas/OrderEvent"
+          }
+        },
+        "required": [
+          "type",
+          "order",
+          "event"
+        ]
+      },
+      "Webhook": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastStatus": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The HTTP status of the last delivery; null before the first."
+          },
+          "lastAttemptAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "description",
+          "createdAt",
+          "lastStatus",
+          "lastAttemptAt"
+        ]
+      },
+      "WebhookList": {
+        "type": "object",
+        "properties": {
+          "webhooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Webhook"
+            }
+          }
+        },
+        "required": [
+          "webhooks"
+        ]
+      },
+      "NewWebhook": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri",
+            "description": "The https address that receives the events."
+          },
+          "description": {
+            "description": "What the webhook is for.",
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "CreatedWebhook": {
+        "type": "object",
+        "properties": {
+          "webhook": {
+            "$ref": "#/components/schemas/Webhook"
+          },
+          "secret": {
+            "type": "string",
+            "description": "The signing secret. It shows only once; keep it with the endpoint."
+          }
+        },
+        "required": [
+          "webhook",
+          "secret"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An RFC 9457 problem document.",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "description": "Sign in at /login/, or send an API key in the Authorization header: Bearer sm_…"
+      }
+    }
+  }
+}

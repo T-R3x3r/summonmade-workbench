@@ -1,0 +1,41 @@
+{
+  "name": "summonmade-workbench",
+  "private": true,
+  "description": "The Summonmade Workbench: design model, factory checks, PCB editor, the summonmade CLI, a local MCP server and a desktop app.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "lint": "biome lint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node scripts/test.mjs",
+    "build": "npm run build --workspace summonmade",
+    "smoke": "node packages/cli/scripts/smoke.mjs",
+    "docs": "node scripts/docs.mjs",
+    "desktop": "npm run tauri --workspace summonmade-desktop -- dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3",
+    "zod3": "npm:zod@^3.25.76"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/T-R3x3r/summonmade-workbench.git"
+  },
+  "homepage": "https://summonmade.com/open-source/",
+  "bugs": {
+    "url": "https://github.com/T-R3x3r/summonmade-workbench/issues"
+  }
+}
