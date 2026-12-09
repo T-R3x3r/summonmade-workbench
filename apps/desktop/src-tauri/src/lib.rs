@@ -37,7 +37,8 @@ struct DesignFile {
     bytes: u64,
 }
 
-/// The kind of a design file by its name, or None for other files.
+/// The kind of a design file by its name, or None for other files. The web view has the same list
+/// for folders on a website (kindOf in src/host.ts).
 fn kind_of(name: &str) -> Option<&'static str> {
     let lower = name.to_lowercase();
     if lower.ends_with(".board.json") || lower.ends_with(".circuit.json") {
@@ -53,6 +54,7 @@ fn kind_of(name: &str) -> Option<&'static str> {
         "pdf" => Some("pdf"),
         "kicad_pcb" => Some("kicad-board"),
         "kicad_sch" => Some("kicad-schematic"),
+        "md" => Some("guide"),
         _ => None,
     }
 }
@@ -370,6 +372,7 @@ mod tests {
         assert_eq!(kind_of("led.board.json"), Some("board"));
         assert_eq!(kind_of("main.kicad_pcb"), Some("kicad-board"));
         assert_eq!(kind_of("gerbers.zip"), Some("gerber"));
+        assert_eq!(kind_of("Assembly.md"), Some("guide"));
         assert_eq!(kind_of("package.json"), None);
         assert_eq!(kind_of("README"), None);
     }

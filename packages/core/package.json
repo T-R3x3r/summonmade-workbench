@@ -1,7 +1,7 @@
 {
   "name": "@summonmade/workbench-core",
   "version": "0.1.4",
-  "description": "The core of the Summonmade Workbench: the standard factory profile, file checks for STL, 3MF, STEP, DXF, Gerber and BOM files, and the design model.",
+  "description": "The core of the Summonmade Workbench: the standard factory profile, file checks for STL, 3MF, STEP, DXF, Gerber and BOM files, the design model, and the view of an assembly guide.",
   "license": "Apache-2.0",
   "type": "module",
   "repository": { "type": "git", "url": "git+https://github.com/T-R3x3r/summonmade-workbench.git", "directory": "packages/core" },
@@ -12,9 +12,12 @@
     "./checks/*": "./src/checks/*.ts",
     "./profile": "./src/checks/profile.ts",
     "./designs/*": "./src/designs/*.ts",
+    "./guide": "./src/guide/markdown.tsx",
     "./profiles/*": "./profiles/*"
   },
   "files": ["src", "profiles"],
+  "peerDependencies": { "react": "^19.2.0" },
+  "peerDependenciesMeta": { "react": { "optional": true } },
   "scripts": {
     "test": "node ../../scripts/test.mjs packages/core/test"
   }

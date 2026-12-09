@@ -26,7 +26,7 @@
 - **`packages/core`** has no dependencies. The file checks read bytes and return a `FileCheck`; the factory profile is one JSON file with a small reader. summonmade.com runs the same checks on every upload.
 - **`packages/pcb`** builds on [tscircuit](https://tscircuit.com): Circuit JSON is the board format, `@tscircuit/checks` adds the connectivity and clearance checks, and the capacity autorouter routes boards. The editor core works without a view, so agents and servers use the same code as the React editor.
 - **`packages/cli`** is the `summonmade` command. `src/spec.ts` reads `openapi.json`; `src/commands.ts` has one command for each operation and the local commands; `src/mcp.ts` turns each operation into an MCP tool, with the same input schema as the API. A test fails when an operation has no command or no tool.
-- **`apps/desktop`** is a Tauri 2 app. The React front end imports `core` and `pcb` directly; the Rust side lists the files of a folder and reads and writes files. Checks run in the web view, on the computer of the user.
+- **`apps/desktop`** is a Tauri 2 app. The React front end imports `core` and `pcb` directly and reads a folder through a host (`src/host.ts`): in the app, the Rust side lists the files of a folder and reads and writes files; on summonmade.com, the same front end reads a read-only folder that the site serves, as the Workbench example. Checks run in the web view, on the computer of the user.
 
 ## Sign-in of the CLI
 

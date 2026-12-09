@@ -22,15 +22,18 @@ export type Theme = "light" | "dark";
 const THEME_KEY = "summonmade.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/** The saved theme setting. The app starts in the light theme until the person chooses another. */
+/**
+ * The saved theme setting. Until the person chooses one, the app keeps the theme that the page set
+ * on the root element (data-theme="dark"), else the light theme.
+ */
 export function readThemeSetting(): ThemeSetting {
   try {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === "dark" || saved === "system") return saved;
+    if (saved === "light" || saved === "dark" || saved === "system") return saved;
   } catch {
-    // Storage can be blocked; the light theme is the default.
+    // Storage can be blocked; the theme of the page is the default.
   }
-  return "light";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 const resolve = (setting: ThemeSetting): Theme => (setting === "system" ? (matchMedia(DARK_QUERY).matches ? "dark" : "light") : setting);

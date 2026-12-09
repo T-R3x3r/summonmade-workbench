@@ -1,7 +1,7 @@
 /**
  * Runs the tests of the Workbench with the test runner of Node.js.
  *
- *   node scripts/test.mjs                    every *.test.ts in packages/<name>/test
+ *   node scripts/test.mjs                    every *.test.ts in packages/<name>/test and apps/<name>/test
  *   node scripts/test.mjs packages/cli/test  the tests in one folder (or single files)
  *
  * esbuild bundles each test file into node_modules/.cache/summonmade-tests/, because the packages
@@ -27,7 +27,7 @@ const collect = (path) => {
   else if (path.endsWith(".test.ts")) files.push(path);
 };
 if (targets.length) for (const t of targets) collect(resolve(root, t));
-else for (const pkg of readdirSync(join(root, "packages"))) if (existsSync(join(root, "packages", pkg, "test"))) collect(join(root, "packages", pkg, "test"));
+else for (const group of ["packages", "apps"]) for (const pkg of readdirSync(join(root, group))) if (existsSync(join(root, group, pkg, "test"))) collect(join(root, group, pkg, "test"));
 if (!files.length) {
   console.error("No test files found.");
   process.exit(1);
