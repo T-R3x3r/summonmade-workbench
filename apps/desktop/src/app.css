@@ -78,7 +78,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .primary.large { min-height: 46px; padding: 0 28px; font-size: 16px; }
 .quiet { background: var(--surface-2); color: var(--text); font-weight: 400; }
 .quiet:hover, .quiet.on { background: var(--line-strong); }
-.link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+.link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-align: left; overflow-wrap: anywhere; }
 input[type="search"], select { min-height: 36px; border: 1px solid var(--line-strong); background: var(--bg); padding: 0 12px; border-radius: 0; }
 input[type="search"] { flex: 1; min-width: 0; }
 
