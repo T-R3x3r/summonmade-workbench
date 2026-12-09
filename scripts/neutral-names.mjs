@@ -31,6 +31,8 @@ const DATA_CHAR = /[A-Za-z0-9+/=]/;
 /** A run of Base64 characters at least this long is data, not code or text. */
 const DATA_RUN = 120;
 const JS_FILE = /\.(c|m)?js$/;
+const CODE_FILE = /\.((c|m)?js|(c|m)?ts|jsx|tsx)$/;
+const BINARY_FILE = /\.(png|jpe?g|gif|webp|avif|ico|icns|woff2?|ttf|otf|wasm|glb|zip|gz|tgz|br)$/i;
 const IN_PACKAGES = /[\\/]node_modules[\\/]/;
 
 /** The places of the names in a text, as { index, length }, without the places inside long runs of Base64 data. */
@@ -159,15 +161,17 @@ export function neutralNamesEsbuild() {
 
 /**
  * A Vite plugin that removes the names from the installed packages that a build loads, and stops the
- * build when an output file still holds a name.
+ * build when an output file still holds a name. With `ownCode: true` the rewrite also applies to the
+ * modules of the app itself, for an app that must use the names at run time without holding them as
+ * text. The plugin runs after the TypeScript and JSX transforms of Vite, so each module is JavaScript.
  */
-export function neutralNamesVite() {
+export function neutralNamesVite({ ownCode = false } = {}) {
   return {
     name: "neutral-names",
-    enforce: "pre",
     transform(code, id) {
       const path = id.split("?")[0];
-      if (!IN_PACKAGES.test(path) || !JS_FILE.test(path)) return null;
+      if (id.startsWith("\0") || !(ownCode ? CODE_FILE : JS_FILE).test(path)) return null;
+      if (!ownCode && !IN_PACKAGES.test(path)) return null;
       const out = neutralizeSource(code, path);
       return out === undefined ? null : { code: out, map: null };
     },
@@ -197,6 +201,8 @@ export function checkFolder(dir) {
         continue;
       }
       if (hasName(name)) found.push(`${name} (file name)`);
+      // Compressed images, fonts and archives hold any three letters by chance.
+      if (BINARY_FILE.test(name)) continue;
       const text = readFileSync(path).toString("latin1");
       for (const place of findNames(text)) found.push(`${name}:${lineOf(text, place.index)}`);
     }

@@ -5,6 +5,6 @@ export function neutralizeSource(code: string, fileName?: string): string | unde
 /** An esbuild plugin that removes the supplier names from the installed packages that a build loads. */
 export function neutralNamesEsbuild(): { name: string; setup(build: unknown): void };
 /** A Vite plugin that removes the supplier names from installed packages and checks the output files. */
-export function neutralNamesVite(): { name: string; enforce: "pre"; transform(code: string, id: string): { code: string; map: null } | null; generateBundle(options: unknown, bundle: Record<string, unknown>): void };
+export function neutralNamesVite(options?: { ownCode?: boolean }): { name: string; transform(code: string, id: string): { code: string; map: null } | null; generateBundle(options: unknown, bundle: Record<string, unknown>): void };
 /** The places of the supplier names in the files of a folder, as "file:line". */
 export function checkFolder(dir: string): string[];

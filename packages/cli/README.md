@@ -3,7 +3,7 @@
 The command-line tool and the local MCP server of [Summonmade](https://summonmade.com): check design files, then order circuit boards with every part soldered on, 3D prints, CNC-machined parts and sheet metal from your terminal or your AI agent.
 
 ```sh
-npm install -g https://github.com/T-R3x3r/summonmade-workbench/releases/latest/download/summonmade.tgz
+npm install -g summonmade
 ```
 
 Node.js 20 or newer. The package has no runtime dependencies.

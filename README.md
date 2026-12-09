@@ -44,7 +44,7 @@ Why open source? The checks decide if the factory can make your part. You can re
 The CLI needs [Node.js](https://nodejs.org) 20 or newer.
 
 ```sh
-npm install -g https://github.com/T-R3x3r/summonmade-workbench/releases/latest/download/summonmade.tgz
+npm install -g summonmade
 summonmade --version
 ```
 

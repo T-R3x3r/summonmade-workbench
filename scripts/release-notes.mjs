@@ -23,6 +23,6 @@ console.log(`${body}
 
 ## Install
 
-- CLI and MCP server: \`npm install -g https://github.com/T-R3x3r/summonmade-workbench/releases/download/v${version}/summonmade.tgz\`
+- CLI and MCP server: \`npm install -g summonmade@${version}\`
 - Desktop app: download the installer for your system below. The installers are not signed yet; see the README for the first start.
 `);
