@@ -50,7 +50,7 @@ await build({
   alias: { zod: zod3 },
   loader: { ".txt": "text" },
   define: { __SUMMONMADE_VERSION__: JSON.stringify("0.0.0-test"), __TEST_ROOT__: JSON.stringify(root.split(String.fromCharCode(92)).join("/")) },
-  external: ["esbuild"],
+  external: ["esbuild", "typescript"],
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
 });
 const bundles = Object.keys(entryPoints).map((name) => join(out, `${name}.mjs`));

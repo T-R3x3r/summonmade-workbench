@@ -165,7 +165,7 @@ summonmade orders create
 | Flag | What it does |
 | --- | --- |
 | `--title <string>` | Required. A short name for the order, as people call the product or the part. |
-| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
+| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
 | `--quantity <number>` | The number of pieces of each part. |
@@ -200,7 +200,7 @@ summonmade orders update <order>
 | Flag | What it does |
 | --- | --- |
 | `--title <string>` | Required. A short name for the order, as people call the product or the part. |
-| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
+| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
 | `--quantity <number>` | The number of pieces of each part. |

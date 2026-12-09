@@ -1,11 +1,14 @@
 /**
  * Builds the `summonmade` command into dist/: one ES module for Node.js 20 or newer with every
  * dependency inside, so installing the package installs no other package. The board tools load
- * on first use from chunks next to the entry file.
+ * on first use from chunks next to the entry file. Some board libraries name the factories and part
+ * suppliers that they work with; the neutral-names plugin removes these names, and the build fails
+ * when a built file still holds one.
  *
  *   node build.mjs           build dist/
  *   node build.mjs --watch   build again after each change
  */
+import { checkFolder, neutralNamesEsbuild } from "../../scripts/neutral-names.mjs";
 import { optionalStub } from "../../scripts/optional-stub.mjs";
 import { build, context } from "esbuild";
 import { readFileSync, rmSync } from "node:fs";
@@ -32,7 +35,7 @@ const options = {
   minify: true,
   legalComments: "linked",
   logLevel: "warning",
-  plugins: [optionalStub()],
+  plugins: [optionalStub(), neutralNamesEsbuild()],
   alias: { zod: zod3 },
   loader: { ".txt": "text" },
   define: { __SUMMONMADE_VERSION__: JSON.stringify(version) },
@@ -48,4 +51,9 @@ if (process.argv.includes("--watch")) {
   console.log("Watching src/ for changes.");
 } else {
   await build(options);
+  const found = checkFolder(options.outdir);
+  if (found.length) {
+    console.error(`A supplier name is in ${found.length} places of dist/:\n  ${found.join("\n  ")}`);
+    process.exit(1);
+  }
 }

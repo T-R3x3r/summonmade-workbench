@@ -348,7 +348,8 @@
                 "3d-print",
                 "cnc",
                 "sheet-metal",
-                "stencil"
+                "stencil",
+                "flex-heater"
               ],
               "description": "The process, such as pcb or stencil."
             }
@@ -3104,6 +3105,206 @@
         },
         "description": "Sheet metal: finishing steps, threads, welding and drawings. Every field is optional."
       },
+      "HeaterBuild": {
+        "type": "object",
+        "properties": {
+          "lengthMm": {
+            "description": "The length of the heater in mm, up to 1200 (the long side). Without the size, the outline of the Gerber zip gives the size.",
+            "type": "number",
+            "minimum": 10,
+            "maximum": 1200
+          },
+          "widthMm": {
+            "description": "The width of the heater in mm, up to 490 (the short side). Polyimide heaters are at least 10 × 10 mm, silicone heaters at least 50 × 50 mm.",
+            "type": "number",
+            "minimum": 10,
+            "maximum": 1200
+          },
+          "voltageV": {
+            "description": "The supply voltage in volts. Needed with powerW.",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 1000
+          },
+          "powerW": {
+            "description": "The total power in watts at voltageV. Give powerW or resistanceOhm.",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 9999.99
+          },
+          "resistanceOhm": {
+            "description": "The resistance in ohms (±5 %), instead of powerW and voltageV.",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 9999.99
+          },
+          "filmThicknessMm": {
+            "description": "Silicone heaters: the thickness of the silicone film in mm, 0.5 (standard), 0.75 or 0.95.",
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 0.5
+              },
+              {
+                "type": "number",
+                "const": 0.75
+              },
+              {
+                "type": "number",
+                "const": 0.95
+              }
+            ]
+          },
+          "circuit": {
+            "description": "Silicone heaters: an etched foil circuit (standard) or a wire-wound circuit. A wire-wound circuit has no NTC pads.",
+            "type": "string",
+            "enum": [
+              "etched",
+              "wire-wound"
+            ]
+          },
+          "ntcPads": {
+            "description": "Solder pads for an NTC thermistor of this package, left empty for your own NTC. Without it, no NTC pads.",
+            "type": "string",
+            "enum": [
+              "0402",
+              "0603",
+              "0805",
+              "other"
+            ]
+          },
+          "thermostatPads": {
+            "description": "Silicone heaters: solder pads for a thermostat, left empty for your own thermostat.",
+            "type": "boolean"
+          },
+          "adhesive": {
+            "description": "An adhesive backing: none (standard), 3M 9448A, 3M 468MP, 3M 55236 or Crown 513.",
+            "type": "string",
+            "enum": [
+              "none",
+              "3m-9448a",
+              "3m-468mp",
+              "3m-55236",
+              "crown-513"
+            ]
+          },
+          "adhesiveSide": {
+            "description": "The side of the adhesive backing: the side without the solder pads (standard), the side with the solder pads, or both sides.",
+            "type": "string",
+            "enum": [
+              "non-soldering",
+              "soldering",
+              "both"
+            ]
+          },
+          "leadWire": {
+            "description": "Lead wires soldered to the pads. Without it, the heater has bare pads.",
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "silicone",
+                  "teflon"
+                ],
+                "description": "Silicone wire (UL 3239) or Teflon wire (UL 1332)."
+              },
+              "awg": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 14
+                  },
+                  {
+                    "type": "number",
+                    "const": 16
+                  },
+                  {
+                    "type": "number",
+                    "const": 18
+                  },
+                  {
+                    "type": "number",
+                    "const": 20
+                  },
+                  {
+                    "type": "number",
+                    "const": 22
+                  },
+                  {
+                    "type": "number",
+                    "const": 24
+                  },
+                  {
+                    "type": "number",
+                    "const": 26
+                  },
+                  {
+                    "type": "number",
+                    "const": 28
+                  },
+                  {
+                    "type": "number",
+                    "const": 30
+                  }
+                ],
+                "description": "The wire gauge in AWG: 14, 16, 18, 20, 22, 24, 26, 28 or 30."
+              },
+              "lengthMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 9999.99,
+                "description": "The length of each wire in mm."
+              },
+              "color": {
+                "description": "The wire color: red (standard) or black.",
+                "type": "string",
+                "enum": [
+                  "red",
+                  "black"
+                ]
+              },
+              "sleeve": {
+                "description": "A silicone sleeve over the wires.",
+                "type": "boolean"
+              },
+              "sealing": {
+                "description": "The sealing of the wire joints. Polyimide heaters: dot-adhesive (standard), pi-tape, acetate-tape, silicone or none. Silicone heaters: silicone (standard) or none.",
+                "type": "string",
+                "enum": [
+                  "dot-adhesive",
+                  "pi-tape",
+                  "acetate-tape",
+                  "silicone",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "awg",
+              "lengthMm"
+            ]
+          },
+          "tinPads": {
+            "description": "Tin on the solder pads; for a heater without lead wires.",
+            "type": "boolean"
+          },
+          "appearance": {
+            "description": "The appearance grade of the factory: superb (standard choice) or standard.",
+            "type": "string",
+            "enum": [
+              "superb",
+              "standard"
+            ]
+          },
+          "fullTest": {
+            "description": "A resistance test of every heater; standard is a sample test.",
+            "type": "boolean"
+          }
+        },
+        "description": "Flex heaters: the size, the power or resistance, the NTC and thermostat pads, the adhesive backing, the lead wires and the tests."
+      },
       "PartOptions": {
         "type": "object",
         "properties": {
@@ -3149,6 +3350,10 @@
           "sheet": {
             "description": "Sheet metal: the finishing steps, the threads, the welding and the drawings.",
             "$ref": "#/components/schemas/SheetBuild"
+          },
+          "heater": {
+            "description": "Flex heaters: the size, the power or resistance, the pads, the adhesive backing, the lead wires and the tests.",
+            "$ref": "#/components/schemas/HeaterBuild"
           }
         },
         "description": "Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process."
@@ -3170,7 +3375,8 @@
               "3d-print",
               "cnc",
               "sheet-metal",
-              "stencil"
+              "stencil",
+              "flex-heater"
             ],
             "description": "How the part is made."
           },
@@ -3238,7 +3444,8 @@
               "3d-print",
               "cnc",
               "sheet-metal",
-              "stencil"
+              "stencil",
+              "flex-heater"
             ]
           },
           "material": {
@@ -3830,7 +4037,8 @@
               "3d-print",
               "cnc",
               "sheet-metal",
-              "stencil"
+              "stencil",
+              "flex-heater"
             ],
             "description": "How the part is made."
           },
@@ -4215,7 +4423,8 @@
                 "3d-print",
                 "cnc",
                 "sheet-metal",
-                "stencil"
+                "stencil",
+                "flex-heater"
               ],
               "description": "How the part is made."
             },
@@ -5712,7 +5921,8 @@
                     "3d-print",
                     "cnc",
                     "sheet-metal",
-                    "stencil"
+                    "stencil",
+                    "flex-heater"
                   ]
                 },
                 "materials": {
@@ -5804,7 +6014,8 @@
               "3d-print",
               "cnc",
               "sheet-metal",
-              "stencil"
+              "stencil",
+              "flex-heater"
             ]
           },
           "source": {

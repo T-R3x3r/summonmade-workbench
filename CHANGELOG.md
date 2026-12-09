@@ -2,6 +2,14 @@
 
 Every release of the Summonmade Workbench. The versions follow [Semantic Versioning](https://semver.org); the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## [0.1.1] - 2026-12-09
+
+The first release on npm: `npx summonmade` runs the command-line tool.
+
+### Changed
+
+- The builds of the command-line tool and the desktop app keep the names of factories and part suppliers out of the built files. Some board libraries hold these names in lists of supplier keys, schema descriptions and KiCad field names; a build step changes each one into code that gives the same value at run time, and the build fails when a built file still holds a name. KiCad import and export work as before.
+
 ## [0.1.0] - 2026-12-08
 
 The first public release.
@@ -17,4 +25,5 @@ The first public release.
 - `@summonmade/workbench-core`: the file checks and the standard factory profile with 211 rules.
 - `@summonmade/pcb`: the PCB editor, the board checks, KiCad import and the export of Gerber, drill, BOM, pick-and-place and KiCad files.
 
+[0.1.1]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.1
 [0.1.0]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.0
