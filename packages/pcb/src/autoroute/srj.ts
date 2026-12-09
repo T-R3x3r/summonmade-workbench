@@ -1,8 +1,8 @@
 /**
  * Turns a board into the input of the tscircuit autorouter (Simple Route JSON) and the output of the
- * autorouter back into Circuit JSON traces and vias. Pads and holes become obstacles; every net with
- * pads on more than one copper island becomes a connection. Existing traces stay and are passed to
- * the autorouter as obstacles.
+ * autorouter back into Circuit JSON traces and vias. Pads, holes and keepouts become obstacles; every
+ * net with pads on more than one copper island becomes a connection. Existing traces stay and are
+ * passed to the autorouter as obstacles.
  */
 import type { CircuitJson, El } from "../model/types";
 import { buildNetIndex, copperIslands, portPads } from "../model/nets";
@@ -12,6 +12,12 @@ export interface RouteSettings {
   clearance: number;
   viaDiameter: number;
   viaDrill: number;
+  /**
+   * The smallest gap from the wall of an unplated hole to the copper of a track or a via. When it is
+   * larger than `clearance`, each unplated hole grows by the difference on each side. Default: the
+   * clearance.
+   */
+  holeClearance?: number;
 }
 
 export function toSimpleRouteJson(cj: CircuitJson, s: RouteSettings) {
@@ -26,14 +32,29 @@ export function toSimpleRouteJson(cj: CircuitJson, s: RouteSettings) {
   const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
 
   const obstacles: El[] = [];
+  const holeExtra = Math.max(0, (s.holeClearance ?? s.clearance) - s.clearance);
   for (const pad of pads.values()) {
     const net = nets.netOfPcbPort.get(pad.pcbPortId);
     obstacles.push({ type: "rect", layers: pad.layers, center: { x: pad.x, y: pad.y }, width: pad.halfW * 2, height: pad.halfH * 2, connectedTo: net ? [pad.pcbPortId, net] : [pad.pcbPortId] });
   }
   for (const e of els) {
     if (e.type === "pcb_hole") {
-      const d = e.hole_diameter ?? Math.max(e.hole_width ?? 1, e.hole_height ?? 1);
+      const d = (e.hole_diameter ?? Math.max(e.hole_width ?? 1, e.hole_height ?? 1)) + 2 * holeExtra;
       obstacles.push({ type: "rect", shape: "circle", obstacleId: e.pcb_hole_id, layers: ["top", "bottom"], center: { x: e.x, y: e.y }, width: d, height: d, connectedTo: [], isNonPlatedHole: true });
+    }
+    if (e.type === "pcb_keepout") {
+      // No track or via of any net enters a keepout on its layers. A circle keeps its shape; any
+      // other shape becomes its bounding box.
+      const layers = ((e.layers as string[] | undefined) ?? ["top", "bottom"]).filter((l) => l === "top" || l === "bottom");
+      const points = (e.outline ?? e.points) as { x: number; y: number }[] | undefined;
+      if (e.shape === "circle" && e.center && e.radius) obstacles.push({ type: "rect", shape: "circle", obstacleId: e.pcb_keepout_id, layers, center: e.center, width: e.radius * 2, height: e.radius * 2, connectedTo: [] });
+      else if (e.center && e.width && e.height) obstacles.push({ type: "rect", obstacleId: e.pcb_keepout_id, layers, center: e.center, width: e.width, height: e.height, connectedTo: [] });
+      else if (points?.length) {
+        const kx = points.map((p) => p.x);
+        const ky = points.map((p) => p.y);
+        const [x0, x1, y0, y1] = [Math.min(...kx), Math.max(...kx), Math.min(...ky), Math.max(...ky)];
+        obstacles.push({ type: "rect", obstacleId: e.pcb_keepout_id, layers, center: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, width: x1 - x0, height: y1 - y0, connectedTo: [] });
+      }
     }
     if (e.type === "pcb_trace") {
       // Each existing segment becomes a thin box around the segment.

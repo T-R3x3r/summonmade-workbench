@@ -13,6 +13,7 @@
   <a href="https://github.com/T-R3x3r/summonmade-workbench/actions/workflows/ci.yml"><img src="https://github.com/T-R3x3r/summonmade-workbench/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-956c40" alt="Apache 2.0 license"></a>
   <a href="https://github.com/T-R3x3r/summonmade-workbench/releases/latest"><img src="https://img.shields.io/github/v/release/T-R3x3r/summonmade-workbench?color=956c40" alt="Latest release"></a>
+  <a href="https://glama.ai/mcp/servers/T-R3x3r/summonmade-workbench"><img src="https://glama.ai/mcp/servers/T-R3x3r/summonmade-workbench/badges/score.svg" alt="Summonmade MCP server on Glama"></a>
 </p>
 
 <p align="center">
@@ -136,6 +137,10 @@ args = ["mcp"]
 ```
 
 ChatGPT, Claude on the web and other apps without a local process use the remote MCP server at `https://summonmade.com/mcp` instead. See [summonmade.com/start](https://summonmade.com/start/).
+
+### MCP directories
+
+The remote server is in the [official MCP registry](https://registry.modelcontextprotocol.io/v0/servers?search=com.summonmade) as `com.summonmade/summonmade`. The local server is [listed on Glama](https://glama.ai/mcp/servers/T-R3x3r/summonmade-workbench): there you can browse the tools, see the quality score and try the server in the [MCP Inspector](https://glama.ai/mcp/inspector).
 
 ### MCP tools
 
