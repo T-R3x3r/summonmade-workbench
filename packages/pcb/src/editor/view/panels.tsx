@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { LIMIT_LABELS, type LimitKey } from "../../checks/profile";
 import { MISSING_RULES, RULES } from "../../checks/run";
 import { ratsnest } from "../../model/nets";
-import { groupBom, matchesQuery } from "../../model/parts";
+import { formatVolts, groupBom, matchesQuery } from "../../model/parts";
 import { MASK_COLORS, SILK_COLORS, type BoardOptions, type El } from "../../model/types";
 import { FINISH_LABELS, optionChoices } from "../core/options";
 import { download, useEditor, useStore } from "./store";
@@ -252,7 +252,10 @@ function Parts() {
           {shown.map((r) => (
             <tr key={`${r.value}|${r.footprint}|${r.refs[0]}`} onClick={() => select(r.refs, r.value)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && select(r.refs, r.value)}>
               <td>
-                <strong>{r.value || "No value"}</strong>
+                <strong>
+                  {r.value || "No value"}
+                  {r.ratedVoltage !== undefined ? ` ${formatVolts(r.ratedVoltage)}` : ""}
+                </strong>
                 <span className="refs">{r.refs.length > 8 ? `${r.refs.slice(0, 8).join(", ")} and ${r.refs.length - 8} more` : r.refs.join(", ")}</span>
               </td>
               <td>

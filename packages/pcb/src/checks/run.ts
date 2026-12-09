@@ -8,6 +8,7 @@
 import * as tsc from "@tscircuit/checks";
 import type { CircuitJson, El } from "../model/types";
 import { buildNetIndex, elementId } from "../model/nets";
+import { ratedVoltageOf } from "../model/parts";
 import { DEFAULT_LIMITS, type FactoryLimits, type LimitKey } from "./profile";
 import { displayText } from "../render/scene";
 
@@ -356,6 +357,34 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
         ids: [...v.paths, ...v.pads],
       });
     }
+  });
+
+  // One note for the placed capacitors without a rated voltage and without a part number: the BOM
+  // then names no voltage, and the part match of the factory can take a part of any rating.
+  own("Capacitor voltage", () => {
+    const placed = new Map(els.filter((e) => e.type === "pcb_component" && !e.do_not_place).map((e) => [e.source_component_id as string, e]));
+    const unrated = els.filter(
+      (e) =>
+        e.type === "source_component" &&
+        e.ftype === "simple_capacitor" &&
+        placed.has(e.source_component_id) &&
+        ratedVoltageOf(e) === undefined &&
+        !e.manufacturer_part_number &&
+        !Object.values(e.supplier_part_numbers ?? {}).flat().length,
+    );
+    if (!unrated.length) return;
+    const refs = unrated.map((e) => String(e.name)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    const list = refs.length > 6 ? `${refs.slice(0, 6).join(", ")} and ${refs.length - 6} more` : refs.join(", ");
+    const first = placed.get(unrated[0].source_component_id);
+    add({
+      key: "cap-voltage",
+      severity: "note",
+      rule: "netlist",
+      message: `${list}: the rated voltage is not given, so the BOM names no voltage and the factory can choose a capacitor with a lower rating. Give the rated voltage: maxVoltageRating="16V" in tscircuit code, or the voltage in the value of a KiCad part, such as 100n 16V. A manufacturer part number also sets the rating.`,
+      x: first?.center?.x,
+      y: first?.center?.y,
+      ids: unrated.map((e) => placed.get(e.source_component_id)?.pcb_component_id).filter((id): id is string => typeof id === "string"),
+    });
   });
 
   own("Board size", () => {

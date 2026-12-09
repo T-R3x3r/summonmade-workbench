@@ -32,6 +32,31 @@ export function parseValue(text: string): number | undefined {
   return Number(m[1]) * (m[2] ? SI[m[2]] : 1);
 }
 
+/** A voltage in a value text: "16V", "6.3 V", "6V3", "1kV" or "50VDC", after a space, a comma or a slash. */
+const VOLTAGE = /(?:^|[^\w.])(\d+(?:\.\d+)?)\s?(k?)V(\d*)(?:DC)?(?![a-z])/i;
+
+/** The voltage in a value text, such as "100nF 16V", "100n, 16V" or "10u/6V3"; undefined without one. */
+export function voltageIn(text: string): number | undefined {
+  const m = VOLTAGE.exec(text);
+  if (!m || (m[3] && m[1].includes("."))) return undefined;
+  const volts = Number(m[3] ? `${m[1]}.${m[3]}` : m[1]) * (m[2] ? 1000 : 1);
+  return volts > 0 ? volts : undefined;
+}
+
+/** A voltage for a BOM: 16 gives "16V", 6.3 gives "6.3V". */
+export const formatVolts = (volts: number) => `${+volts.toPrecision(4)}V`;
+
+/**
+ * The rated voltage of a source component in volts: the max_voltage_rating that the code gives (the
+ * maxVoltageRating of a tscircuit capacitor), else a voltage in the value of a capacitor.
+ */
+export function ratedVoltageOf(sc: El): number | undefined {
+  const given = sc.max_voltage_rating;
+  const volts = typeof given === "number" ? given : typeof given === "string" ? (voltageIn(` ${given}`) ?? parseValue(given)) : undefined;
+  if (volts !== undefined && volts > 0) return volts;
+  return sc.ftype === "simple_capacitor" && typeof sc.display_value === "string" ? voltageIn(sc.display_value) : undefined;
+}
+
 const PACKAGE_SIZES = ["01005", "0201", "0402", "0603", "0805", "1206", "1210", "2010", "2512"];
 
 /** The package size inside a footprint name, for example "R_0603_1608Metric" gives "0603". */
@@ -61,12 +86,15 @@ export function partsFromCircuitJson(cj: CircuitJson): PartInfo[] {
       const footprint = cad?.footprinter_string ?? sc.footprint ?? (sc.standard ? `${sc.standard} connector` : sc.ftype?.replace("simple_", "") ?? "");
       const numbers = Object.values(sc.supplier_part_numbers ?? {}).flat() as string[];
       const mpn = typeof sc.manufacturer_part_number === "string" && sc.manufacturer_part_number ? sc.manufacturer_part_number : undefined;
+      const rated = ratedVoltageOf(sc);
       return {
         ref: sc.name,
         value: valueOf(sc),
         footprint,
         partNumber: mpn,
         supplierPart: numbers[0],
+        ...(rated !== undefined ? { ratedVoltage: rated } : {}),
+        ...(sc.ftype === "simple_capacitor" ? { capacitor: true } : {}),
         side: pcb.layer === "bottom" ? "bottom" : "top",
         // A component with doNotPlace, such as a test pad, stays on the board but out of the BOM.
         ...(pcb.do_not_place === true ? { dnp: true } : {}),
@@ -114,6 +142,10 @@ export interface BomRow {
   footprint: string;
   /** The manufacturer part number; supplier codes never go into a BOM row. */
   partNumber?: string;
+  /** The rated voltage in volts, when the parts of the row have one. */
+  ratedVoltage?: number;
+  /** True for a row of capacitors. */
+  capacitor?: boolean;
   qty: number;
   side: string;
 }
@@ -124,8 +156,17 @@ export function groupBom(parts: PartInfo[]): BomRow[] {
   const rows = new Map<string, BomRow>();
   for (const p of normalizeParts(parts)) {
     if (p.excludeFromBom) continue;
-    const key = `${p.value}|${p.footprint}|${p.partNumber ?? ""}`;
-    const row = rows.get(key) ?? { refs: [], value: p.value, footprint: p.footprint, partNumber: p.partNumber, qty: 0, side: p.side };
+    const key = `${p.value}|${p.footprint}|${p.partNumber ?? ""}|${p.ratedVoltage ?? ""}`;
+    const row: BomRow = rows.get(key) ?? {
+      refs: [],
+      value: p.value,
+      footprint: p.footprint,
+      partNumber: p.partNumber,
+      ...(p.ratedVoltage !== undefined ? { ratedVoltage: p.ratedVoltage } : {}),
+      ...(p.capacitor ? { capacitor: true } : {}),
+      qty: 0,
+      side: p.side,
+    };
     row.refs.push(p.ref);
     row.qty++;
     if (row.side !== p.side) row.side = "both";
@@ -156,11 +197,17 @@ export function matchesQuery(row: BomRow, query: string): boolean {
   });
 }
 
-/** The bill of materials as CSV: one line per value and footprint, with the references. */
+/**
+ * The rated voltage of a BOM row in words: "16V", or "not given" for capacitors without a rated
+ * voltage and without a manufacturer part number; empty for other parts.
+ */
+export const rowVoltage = (r: BomRow) => (r.ratedVoltage !== undefined ? formatVolts(r.ratedVoltage) : r.capacitor && !r.partNumber ? "not given" : "");
+
+/** The bill of materials as CSV: one line per value, rated voltage and footprint, with the references. */
 export function bomCsv(parts: PartInfo[]): string {
   const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [["References", "Quantity", "Value", "Footprint", "Part number", "Side"].map(q).join(",")];
-  for (const r of groupBom(parts.filter((p) => !p.dnp))) lines.push([r.refs.join(" "), r.qty, r.value, r.footprint, r.partNumber ?? "", r.side].map(q).join(","));
+  const lines = [["References", "Quantity", "Value", "Rated voltage", "Footprint", "Part number", "Side"].map(q).join(",")];
+  for (const r of groupBom(parts.filter((p) => !p.dnp))) lines.push([r.refs.join(" "), r.qty, r.value, rowVoltage(r), r.footprint, r.partNumber ?? "", r.side].map(q).join(","));
   return `${lines.join("\n")}\n`;
 }
 

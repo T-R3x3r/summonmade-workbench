@@ -7,8 +7,10 @@
 import { convertCircuitJsonToGerberFiles } from "circuit-json-to-gerber";
 import { CircuitJsonToKicadPcbConverter, CircuitJsonToKicadProConverter, CircuitJsonToKicadSchConverter } from "circuit-json-to-kicad";
 import { convertCircuitJsonToPickAndPlaceCsv } from "circuit-json-to-pnp-csv";
+import { DEFAULT_LIMITS } from "../checks/profile";
 import { bomCsv, partsFromCircuitJson, withoutSupplierCodes } from "../model/parts";
 import type { CircuitJson, PartInfo } from "../model/types";
+import { widenSilkscreen, widenSilkscreenApertures } from "./silkscreen";
 
 export interface ExportFile {
   name: string;
@@ -24,8 +26,11 @@ export interface ExportResult {
  * Writes every file; a step that fails is reported and the other steps still run. The bill of
  * materials comes from the parts of the board (values, footprints, manufacturer part numbers);
  * without parts, from the Circuit JSON. The files are for people, so supplier part codes stay out.
+ * The Gerber files have no silkscreen stroke under `minSilkWidth` (by default the silkscreen line
+ * width of the default limits), so that the factory prints every line.
  */
-export async function exportFiles(board: CircuitJson, project = "board", parts?: PartInfo[]): Promise<ExportResult> {
+export async function exportFiles(board: CircuitJson, project = "board", parts?: PartInfo[], options: { minSilkWidth?: number } = {}): Promise<ExportResult> {
+  const minSilk = options.minSilkWidth ?? DEFAULT_LIMITS.minSilkWidth;
   const cj = withoutSupplierCodes(board) as CircuitJson;
   const files: ExportFile[] = [];
   const steps: ExportResult["steps"] = [];
@@ -39,7 +44,9 @@ export async function exportFiles(board: CircuitJson, project = "board", parts?:
       steps.push({ name, ms: Math.round(performance.now() - t), files: 0, error: (e as Error).message });
     }
   };
-  await step("Gerber and drill files", () => Object.entries(convertCircuitJsonToGerberFiles(cj as never)).map(([name, content]) => ({ name: `gerber/${name}`, content })));
+  await step("Gerber and drill files", () =>
+    Object.entries(widenSilkscreenApertures(convertCircuitJsonToGerberFiles(widenSilkscreen(cj, minSilk) as never) as Record<string, string>, minSilk)).map(([name, content]) => ({ name: `gerber/${name}`, content })),
+  );
   await step("Bill of materials", () => [{ name: "bom.csv", content: bomCsv(parts ?? partsFromCircuitJson(cj)) }]);
   await step("Pick and place", () => [{ name: "pick-and-place.csv", content: convertCircuitJsonToPickAndPlaceCsv(cj as never) }]);
   await step("KiCad board", () => {

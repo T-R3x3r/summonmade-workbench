@@ -2,7 +2,8 @@
  * Turns a board into the input of the tscircuit autorouter (Simple Route JSON) and the output of the
  * autorouter back into Circuit JSON traces and vias. Pads, holes and keepouts become obstacles; every
  * net with pads on more than one copper island becomes a connection. Existing traces stay and are
- * passed to the autorouter as obstacles.
+ * passed to the autorouter as obstacles. Signal nets get the track width of the settings; power and
+ * ground nets and nets with a width of their own get a wider track where the space allows.
  */
 import type { CircuitJson, El } from "../model/types";
 import { buildNetIndex, copperIslands, portPads } from "../model/nets";
@@ -18,6 +19,51 @@ export interface RouteSettings {
    * clearance.
    */
   holeClearance?: number;
+  /**
+   * The track width of power and ground nets, such as VCC, 3V3 or GND. Never less than
+   * `traceWidth`. Default: 0.4 mm.
+   */
+  powerTraceWidth?: number;
+}
+
+/** The track width of power and ground nets when the settings give none, in millimeters. */
+export const DEFAULT_POWER_TRACE_WIDTH = 0.4;
+/** The widest track that a net can ask for, in millimeters. */
+const MAX_NET_TRACE_WIDTH = 5;
+
+/** Net names of ground and supply nets: GND, AGND, VSS, VCC, VDD, VIN, VBUS, VBAT, 3V3, +5V, 12V and the like. */
+const POWER_NET = /^(?:net\.)?[+-]?(?:[AD]?GND\w*|PGND|VSS\w*|VCC\w*|VDD\w*|VEE|VIN\w*|VBUS\w*|VBAT\w*|VSYS|VMOT\w*|PWR\w*|POWER|\d+V\d*|\d+(?:\.\d+)?V|V\d+V?\d*)$/i;
+
+/** True for a power or ground net: the compiler marks the net, or the name is one of a supply or ground net. */
+export function isPowerNet(names: string[], sourceNets: El[]): boolean {
+  return sourceNets.some((n) => n.is_power || n.is_ground || n.is_positive_voltage_source) || names.some((n) => POWER_NET.test(n.trim()));
+}
+
+/**
+ * The track width of every net, by the id of the net in the net index: the widest width that the
+ * code gives (nominalTraceWidth of a tscircuit net, thickness of a tscircuit trace), else the
+ * power width for a power or ground net. Nets without a width of their own are missing from the
+ * map; they take the track width of the settings. No width is below the track width of the settings.
+ */
+export function netTraceWidths(cj: CircuitJson, s: RouteSettings): Map<string, number> {
+  const els = cj as El[];
+  const nets = buildNetIndex(cj);
+  const sourceNets = new Map<string, El[]>();
+  for (const e of els) {
+    if (e.type !== "source_net") continue;
+    const net = nets.netOfSourceNet?.get(e.source_net_id);
+    if (net) sourceNets.set(net, [...(sourceNets.get(net) ?? []), e]);
+  }
+  const traces = new Map(els.filter((e) => e.type === "source_trace").map((e) => [e.source_trace_id as string, e]));
+  const power = Math.max(s.traceWidth, s.powerTraceWidth ?? DEFAULT_POWER_TRACE_WIDTH);
+  const widths = new Map<string, number>();
+  for (const net of nets.nets.values()) {
+    const own = sourceNets.get(net.id) ?? [];
+    const given = [...own.map((n) => n.trace_width), ...net.sourceTraceIds.map((id) => traces.get(id)?.min_trace_thickness)].filter((w): w is number => typeof w === "number" && w > 0);
+    const width = given.length ? Math.max(...given) : isPowerNet([net.name, ...(net.aliases ?? [])], own) ? power : 0;
+    if (width > s.traceWidth + 1e-9) widths.set(net.id, Math.min(MAX_NET_TRACE_WIDTH, width));
+  }
+  return widths;
 }
 
 export function toSimpleRouteJson(cj: CircuitJson, s: RouteSettings) {
@@ -74,6 +120,7 @@ export function toSimpleRouteJson(cj: CircuitJson, s: RouteSettings) {
     }
   }
 
+  const widths = netTraceWidths(cj, s);
   const connections: El[] = [];
   for (const net of nets.nets.values()) {
     const groups = new Map<string, string[]>();
@@ -87,7 +134,7 @@ export function toSimpleRouteJson(cj: CircuitJson, s: RouteSettings) {
       const pad = pads.get(ids[0])!;
       return { x: pad.x, y: pad.y, layer: pad.layers[0], pcb_port_id: pad.pcbPortId };
     });
-    connections.push({ name: net.id, source_trace_id: net.sourceTraceIds[0], pointsToConnect: points, nominalTraceWidth: s.traceWidth });
+    connections.push({ name: net.id, source_trace_id: net.sourceTraceIds[0], pointsToConnect: points, nominalTraceWidth: widths.get(net.id) ?? s.traceWidth });
   }
 
   return {

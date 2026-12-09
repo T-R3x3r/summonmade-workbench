@@ -4,6 +4,20 @@ Every release of the Summonmade Workbench. The versions follow [Semantic Version
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-09
+
+### Added
+
+- The BOM gives the rated voltage of each capacitor in the column "Rated voltage": the `maxVoltageRating` of a tscircuit capacitor, or the voltage in the value, such as `100n, 16V`. A capacitor without a rated voltage and without a part number has "not given" in the column, and the checks give a note for the capacitor. The parts list of the editor shows the voltage after the value.
+
+### Changed
+
+- The autorouter gives power and ground nets (such as VCC, 3V3 and GND, and the nets that the compiler marks as power or ground) 0.4 mm tracks where the space allows, and a net or a trace with a width in the code (`nominalTraceWidth` of a net, `thickness` of a trace) that width. Signal nets keep the track width of the settings. The new route setting `powerTraceWidth` changes the width of power and ground nets.
+
+### Fixed
+
+- The export (`summonmade board export`, the desktop app and the editor) writes no silkscreen line under 0.15 mm: thinner footprint lines and the strokes of small silkscreen text get the silkscreen line width of the default limits, so the factory prints every line.
+
 ## [0.1.3] - 2026-12-09
 
 ### Fixed

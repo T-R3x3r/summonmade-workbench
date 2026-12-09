@@ -29,6 +29,13 @@ export interface PartInfo {
    * the agent tools and the files for people never show this code.
    */
   supplierPart?: string;
+  /**
+   * The rated voltage in volts: from the code of the part (maxVoltageRating of a tscircuit
+   * capacitor), or from the value of a capacitor, such as "100n, 16V".
+   */
+  ratedVoltage?: number;
+  /** True for a capacitor, so that the BOM can say when the rated voltage is not given. */
+  capacitor?: boolean;
   side: "top" | "bottom";
   dnp?: boolean;
   excludeFromBom?: boolean;
