@@ -15,7 +15,7 @@ These tools work on files on your computer and need no account.
 | `export_board_file` | Writes the manufacturing files of a board: Gerber and drill files with a Gerber zip, the BOM, the pick and place file and KiCad files. |
 | `kicad_erc` | Runs the electrical rule check of KiCad on a schematic (.kicad_sch). Needs KiCad 8 or newer. |
 | `kicad_rules` | Writes a KiCad custom design rules file (.kicad_dru) with the limits of the standard factory profile for the copper layers, copper and thickness of a .kicad_pcb board, next to the board by default. The design rule check of KiCad (kicad_drc) then tests the factory limits. A rules file that the Workbench did not write stays unless force is true. |
-| `kicad_drc` | Runs the design rule check of KiCad on a board (.kicad_pcb), with zone refill and schematic parity. Needs KiCad 8 or newer. |
+| `kicad_drc` | Runs the design rule check of KiCad on a board (.kicad_pcb), with schematic parity. Needs KiCad 8 or newer; a KiCad release with the zone refill option refills the zones first. |
 
 ## Platform tools
 

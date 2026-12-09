@@ -225,15 +225,23 @@ export interface KicadViolation {
   items: string[];
 }
 
+/**
+ * The arguments of kicad-cli for a check. `drcHelp` is the help text of `kicad-cli pcb drc`: only
+ * newer KiCad releases have the option that refills the zones before the check.
+ */
+export function kicadArgs(kind: "erc" | "drc", file: string, report: string, drcHelp = ""): string[] {
+  if (kind === "erc") return ["sch", "erc", "--format", "json", "--severity-all", "--output", report, file];
+  const refill = drcHelp.includes("--refill-zones") ? ["--refill-zones"] : [];
+  return ["pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity", ...refill, "--output", report, file];
+}
+
 /** Runs the electrical rule check (a .kicad_sch) or the design rule check (a .kicad_pcb) of KiCad. */
 export function kicadCheck(kind: "erc" | "drc", file: string) {
   const cli = kicadCli();
   if (!cli) throw new Error("kicad-cli was not found. Install KiCad 8 or newer, or set KICAD_CLI to the path of kicad-cli.");
   const report = join(tmpdir(), `summonmade-${kind}-${process.pid}-${Date.now()}.json`);
-  const args =
-    kind === "erc"
-      ? ["sch", "erc", "--format", "json", "--severity-all", "--output", report, file]
-      : ["pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity", "--refill-zones", "--output", report, file];
+  const help = kind === "drc" ? spawnSync(cli, ["pcb", "drc", "--help"], { encoding: "utf8" }) : undefined;
+  const args = kicadArgs(kind, file, report, help ? `${help.stdout ?? ""}${help.stderr ?? ""}` : "");
   const run = spawnSync(cli, args, { encoding: "utf8" });
   if (!existsSync(report)) throw new Error(`kicad-cli ${kind} failed: ${(run.stderr || run.stdout || "").trim()}`);
   const data = JSON.parse(readFileSync(report, "utf8")) as Record<string, unknown>;

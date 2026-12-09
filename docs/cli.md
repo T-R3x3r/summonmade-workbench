@@ -773,7 +773,7 @@ summonmade kicad erc <file.kicad_sch>
 
 ### summonmade kicad drc
 
-Run the design rule check of KiCad on a board, with zone refill and schematic parity (needs KiCad 8 or newer).
+Run the design rule check of KiCad on a board, with schematic parity (needs KiCad 8 or newer). A KiCad release with the zone refill option refills the zones first.
 
 ```sh
 summonmade kicad drc <file.kicad_pcb>

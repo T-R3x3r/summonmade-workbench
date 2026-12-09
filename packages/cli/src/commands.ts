@@ -565,7 +565,7 @@ for (const kind of ["erc", "drc"] as const)
   add({
     words: ["kicad", kind],
     group: "Local",
-    summary: kind === "erc" ? "Run the electrical rule check of KiCad on a schematic (needs KiCad 8 or newer)." : "Run the design rule check of KiCad on a board, with zone refill and schematic parity (needs KiCad 8 or newer).",
+    summary: kind === "erc" ? "Run the electrical rule check of KiCad on a schematic (needs KiCad 8 or newer)." : "Run the design rule check of KiCad on a board, with schematic parity (needs KiCad 8 or newer). A KiCad release with the zone refill option refills the zones first.",
     usage: kind === "erc" ? "<file.kicad_sch>" : "<file.kicad_pcb>",
     async run(ctx) {
       const [file] = ctx.values;

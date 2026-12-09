@@ -201,7 +201,7 @@ export const localTools: LocalTool[] = [
   {
     name: "kicad_drc",
     title: "KiCad design rule check",
-    description: "Runs the design rule check of KiCad on a board (.kicad_pcb), with zone refill and schematic parity. Needs KiCad 8 or newer.",
+    description: "Runs the design rule check of KiCad on a board (.kicad_pcb), with schematic parity. Needs KiCad 8 or newer; a KiCad release with the zone refill option refills the zones first.",
     input: { type: "object", properties: { file: path("The .kicad_pcb file.") }, required: ["file"] },
     run: ({ file }) => kicadCheck("drc", file),
   },

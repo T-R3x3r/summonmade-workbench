@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { kicadArgs } from "../src/local";
 import { freshHome, mockServer, run, sendJson } from "./helpers";
 
 const KEY = "sm_test0000000000000000000000000000";
@@ -147,4 +148,13 @@ test("kicad rules writes the factory limits for the board stackup next to the bo
   assert.match(readFileSync(own, "utf8"), /rule mine/);
   assert.equal((await run("kicad", "rules", board, "--out", own, "--force")).code, 0);
   assert.match(readFileSync(own, "utf8"), /summonmade pcb.track.width/);
+});
+
+test("kicad drc refills the zones only when kicad-cli has the option", () => {
+  const older = kicadArgs("drc", "board.kicad_pcb", "report.json", "Usage: drc [--help] [--output OUTPUT_FILE] [--schematic-parity]");
+  assert.ok(!older.includes("--refill-zones"), older.join(" "));
+  assert.ok(older.includes("--schematic-parity"));
+  const newer = kicadArgs("drc", "board.kicad_pcb", "report.json", "  --refill-zones   Refill zones before running DRC");
+  assert.ok(newer.includes("--refill-zones"), newer.join(" "));
+  assert.deepEqual(newer.slice(-3), ["--output", "report.json", "board.kicad_pcb"]);
 });
