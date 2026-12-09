@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { checkFile } from "@summonmade/workbench-core/checks";
 import type { FileCheck } from "@summonmade/workbench-core/checks/types";
 import { boardRules, drillSizes, thinnestLine } from "@summonmade/workbench-core/checks/board-rules";
+import { CsvError, readBom } from "@summonmade/workbench-core/checks/csv";
 import { classify } from "@summonmade/workbench-core/checks/gerber";
 import { type Context, material, type ProcessId, profile, profileLabel, rule, technology, validateProfile } from "@summonmade/workbench-core/profile";
 
@@ -88,6 +89,21 @@ test("a BOM with a manufacturer part number column", async () => {
   assert.equal(bom.components, 3);
   assert.equal(bom.rows, 2);
   assert.equal(bom.componentCostCents, 68);
+});
+
+test("the lines of a BOM come with every designator of a range and the known columns", async () => {
+  const text = 'Comment,Designator,Footprint,Rated voltage,Shop Part #,MPN\n100nF,"C1, C3-C5",C_0402_1005Metric,16V,X-1,GRM155R71C104KA88D\n';
+  const [line] = readBom(new TextEncoder().encode(text));
+  assert.deepEqual(line.designators, ["C1", "C3", "C4", "C5"]);
+  assert.equal(line.value, "100nF");
+  assert.equal(line.footprint, "C_0402_1005Metric");
+  assert.equal(line.ratedVoltage, "16V");
+  assert.equal(line.partNumber, "GRM155R71C104KA88D", "a known part number column wins over a part number column with a shop name");
+  assert.equal(line.cells["Shop Part #"], "X-1");
+  assert.deepEqual(readBom(new TextEncoder().encode("no,header\n1,2\n")), []);
+  const huge = new TextEncoder().encode(`Designator,Value\n"${"R1-R999 ".repeat(200)}",10k\n`);
+  assert.throws(() => readBom(huge), CsvError);
+  assert.equal((await checkFile("bom.csv", huge)).ok, false, "the check refuses a BOM that readBom cannot list");
 });
 
 test("a placement file", async () => {

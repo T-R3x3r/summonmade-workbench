@@ -88,6 +88,44 @@ test("KiCad supplier fields come from the options", () => {
   assert.equal(JSON.stringify(named).includes("A-123"), true);
 });
 
+/** A KiCad board with a capacitor, a chip and a pad out of the BOM, and the schematic of the chip. */
+const kicadPad = (n: number, x: number) => `(pad "${n}" smd rect (at ${x} 0) (size 0.5 0.5) (layers "F.Cu" "F.Paste" "F.Mask"))`;
+const kicadBoard = `(kicad_pcb (version 20240108) (generator "pcbnew")
+  (general (thickness 1.6))
+  (layers (0 "F.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+  (footprint "Capacitor_SMD:C_0402_1005Metric" (layer "B.Cu") (uuid "c1") (at 10 10)
+    (property "Reference" "C1") (property "Value" "100nF") (attr smd) ${kicadPad(1, -0.5)} ${kicadPad(2, 0.5)})
+  (footprint "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm" (layer "F.Cu") (uuid "u1") (at 20 10)
+    (property "Reference" "U1") (property "Value" "EEPROM") (property "MPN" "") (attr smd) ${kicadPad(1, -1)} ${kicadPad(2, 1)})
+  (footprint "lib:ContactPad" (layer "B.Cu") (uuid "p1") (at 30 10)
+    (property "Reference" "P1") (property "Value" "contact pad") (attr smd exclude_from_pos_files exclude_from_bom) ${kicadPad(1, 0)})
+  (gr_rect (start 0 0) (end 40 20) (layer "Edge.Cuts") (stroke (width 0.1) (type default)))
+)`;
+const kicadSchematic = `(kicad_sch (version 20231120) (generator "eeschema")
+  (lib_symbols (symbol "lib:EEPROM" (property "Reference" "U") (property "MPN" "AT24C02D-SSHM-T")))
+  (symbol (lib_id "lib:EEPROM") (at 50 50 0) (property "Reference" "U1") (property "Value" "EEPROM") (property "MPN" ""))
+)`;
+
+test("a KiCad board keeps the footprint names and the part numbers of the schematic, and the files hold only the parts of the BOM", async () => {
+  const doc = boardFromText("clock.kicad_pcb", kicadBoard, { sch: kicadSchematic });
+  const byRef = new Map(doc.parts.map((p) => [p.ref, p]));
+  assert.equal(byRef.get("C1")?.footprint, "C_0402_1005Metric");
+  assert.equal(byRef.get("U1")?.footprint, "SOIC-8_3.9x4.9mm_P1.27mm");
+  assert.equal(byRef.get("U1")?.partNumber, "AT24C02D-SSHM-T");
+  assert.equal(byRef.get("P1")?.excludeFromBom, true);
+  const files = (await exportFiles(doc.circuitJson, "clock", doc.parts)).files;
+  const bom = files.find((f) => f.name === "bom.csv")?.content ?? "";
+  assert.match(bom, /\n"C1","1","100nF","not given","C_0402_1005Metric","","bottom"\n/);
+  assert.match(bom, /\n"U1","1","EEPROM","","SOIC-8_3.9x4.9mm_P1.27mm","AT24C02D-SSHM-T","top"\n/);
+  assert.doesNotMatch(bom, /"P1"/);
+  const placement = files.find((f) => f.name === "pick-and-place.csv")?.content ?? "";
+  assert.deepEqual(
+    placement.split(/\r?\n/).map((line) => line.split(",")[0]),
+    ["Designator", "C1", "U1"],
+    "the factory refuses a pick-and-place list with a designator that the BOM does not have",
+  );
+});
+
 test("voltages in part values", () => {
   assert.deepEqual(
     ["100nF 16V", "100n, 16V", "10uF/6.3V", "4.7u 6V3", "1nF 1kV", "22uF 50VDC", "100nF", "VCC", "X7R 0402"].map(voltageIn),

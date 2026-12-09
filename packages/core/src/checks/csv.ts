@@ -102,6 +102,7 @@ const aliases = {
   value: ["comment", "value", "val", "description", "partvalue"],
   footprint: ["footprint", "package", "pattern", "case", "packagename"],
   partNumber: ["mpn", "manufacturerpartnumber", "partnumber", "mfrpartnumber", "supplierpart", "supplierpartnumber", "catalogpart", "catalogpartnumber"],
+  ratedVoltage: ["ratedvoltage", "voltagerating", "voltage"],
   quantity: ["qty", "quantity", "count"],
   price: ["unitprice", "price", "unitpriceusd", "priceusd", "unitcost", "cost", "unitpricedollars"],
 } as const;
@@ -118,11 +119,88 @@ function columnsOf(header: string[]) {
   // A column name is short; a longer field is no column name and is not normalized.
   const normalized = header.map((h) => (h.length <= 256 ? normalize(h) : ""));
   for (const [column, names] of Object.entries(aliases) as [Column, readonly string[]][]) {
-    const matches = (h: string) => h !== "" && ((names as readonly string[]).includes(h) || (column === "partNumber" && namedPartColumn.test(h)));
-    const index = normalized.findIndex(matches);
+    // A known name wins over a part number column with a catalog name in front.
+    let index = normalized.findIndex((h) => h !== "" && (names as readonly string[]).includes(h));
+    if (index < 0 && column === "partNumber") index = normalized.findIndex((h) => namedPartColumn.test(h));
     if (index >= 0) found[column] = index;
   }
   return found;
+}
+
+type Columns = Partial<Record<Column, number>>;
+
+/** A cell of a row in a known column; "" when the file has no such column. */
+const cellOf = (columns: Columns, row: string[], column: Column) => (columns[column] === undefined ? "" : (row[columns[column]!] ?? ""));
+
+/** A CSV table: every row, and the header row with the known columns and the rows after it. */
+interface CsvTable {
+  rows: string[][];
+  /** The first row with a designator column and one more known column; undefined when the first 15 rows have none. */
+  header?: string[];
+  columns: Columns;
+  data: string[][];
+}
+
+/**
+ * Reads a BOM or placement file: the delimiter (comma, semicolon or tab) is the one that the first
+ * lines use most, and the header is the first row with known columns. A file that is too large or
+ * has too many rows or fields gives a CsvError.
+ */
+function readTable(bytes: Uint8Array): CsvTable {
+  if (bytes.length > maxCsvBytes)
+    throw new CsvError(`The file is larger than ${maxCsvBytes / 1024 / 1024} MB. A BOM or placement file has one row for each part; upload only that table.`);
+  const text = new TextDecoder().decode(bytes).replace(/^﻿/, "");
+  // The first 64 KB hold the first lines of a real file.
+  const firstLines = text.slice(0, 64 * 1024).split(/\r?\n/, 12).join("\n");
+  const uses = (delimiter: string) => {
+    let found = 0;
+    for (let at = firstLines.indexOf(delimiter); at >= 0; at = firstLines.indexOf(delimiter, at + 1)) found++;
+    return found;
+  };
+  const delimiter = [",", ";", "\t"].sort((a, b) => uses(b) - uses(a))[0];
+  const rows = parseCsv(text, delimiter);
+  // Some exports start with lines about the project.
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const columns = columnsOf(rows[i]);
+    if (Object.keys(columns).length >= 2 && columns.designator !== undefined)
+      return { rows, header: rows[i], columns, data: rows.slice(i + 1).filter((r) => r.length > 1 || r[0] !== "") };
+  }
+  return { rows, columns: {}, data: [] };
+}
+
+/** A line of a BOM, read as the check reads the file. */
+export interface BomLine {
+  designators: string[];
+  value: string;
+  footprint: string;
+  partNumber: string;
+  ratedVoltage: string;
+  /** Every cell of the line by the title of its column. */
+  cells: Record<string, string>;
+}
+
+const tooManyComponents = `The BOM names more than ${maxCsvRows.toLocaleString("en")} components. A BOM has one designator for each part on one board.`;
+
+/**
+ * The lines of a BOM; none when the file has no header row. A file that the check refuses for its
+ * size, or that names more than `maxCsvRows` designators, gives a CsvError.
+ */
+export function readBom(bytes: Uint8Array): BomLine[] {
+  const { header, columns, data } = readTable(bytes);
+  if (!header) return [];
+  let designators = 0;
+  return data.map((row) => {
+    designators += designatorCount(cellOf(columns, row, "designator"));
+    if (designators > maxCsvRows) throw new CsvError(tooManyComponents);
+    return {
+      designators: designatorsOf(cellOf(columns, row, "designator")),
+      value: cellOf(columns, row, "value"),
+      footprint: cellOf(columns, row, "footprint"),
+      partNumber: cellOf(columns, row, "partNumber"),
+      ratedVoltage: cellOf(columns, row, "ratedVoltage"),
+      cells: Object.fromEntries(header.map((title, i) => [title, row[i] ?? ""])),
+    };
+  });
 }
 
 /** A position such as "12.5", "12.5mm" or "500mil", in millimetres; NaN when it is not a number. */
@@ -134,15 +212,31 @@ function millimetres(value: string) {
   return unit === "mil" ? n * 0.0254 : unit === "in" ? n * 25.4 : n;
 }
 
-/** The count of the designators in one BOM cell, such as "R1, R2, R5-R7" (5). A range counts each designator in it. */
-function designatorCount(cell: string) {
-  let count = 0;
+/** The pieces of one BOM cell, such as "R1, R2, R5-R7": a range has a prefix and its first and last number. */
+function* designatorPieces(cell: string): Generator<{ name: string } | { prefix: string; first: number; last: number }> {
   for (const part of cell.matchAll(/[^\s,;]+/g)) {
     const range = /^([A-Za-z_]+)(\d+)-\1?(\d+)$/.exec(part[0]);
-    if (range && Number(range[3]) >= Number(range[2]) && Number(range[3]) - Number(range[2]) < 1000) count += Number(range[3]) - Number(range[2]) + 1;
-    else count++;
+    const first = Number(range?.[2]);
+    const last = Number(range?.[3]);
+    yield range && last >= first && last - first < 1000 ? { prefix: range[1], first, last } : { name: part[0] };
   }
+}
+
+/** The count of the designators in one BOM cell, such as "R1, R2, R5-R7" (5), without a list of them. */
+function designatorCount(cell: string) {
+  let count = 0;
+  for (const piece of designatorPieces(cell)) count += "name" in piece ? 1 : piece.last - piece.first + 1;
   return count;
+}
+
+/** The designators in one BOM cell: "R1, R2, R5-R7" gives R1, R2, R5, R6 and R7. */
+function designatorsOf(cell: string): string[] {
+  const found: string[] = [];
+  for (const piece of designatorPieces(cell)) {
+    if ("name" in piece) found.push(piece.name);
+    else for (let n = piece.first; n <= piece.last; n++) found.push(`${piece.prefix}${n}`);
+  }
+  return found;
 }
 
 export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
@@ -156,38 +250,17 @@ export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
     problems: [problem],
     warnings: [],
   });
-  if (bytes.length > maxCsvBytes)
-    return refuse(`The file is larger than ${maxCsvBytes / 1024 / 1024} MB. A BOM or placement file has one row for each part; upload only that table.`);
-  const text = new TextDecoder().decode(bytes).replace(/^﻿/, "");
-  // The delimiter is the one that the first lines use most; the first 64 KB hold the first lines of a real file.
-  const firstLines = text.slice(0, 64 * 1024).split(/\r?\n/, 12).join("\n");
-  const uses = (delimiter: string) => {
-    let found = 0;
-    for (let at = firstLines.indexOf(delimiter); at >= 0; at = firstLines.indexOf(delimiter, at + 1)) found++;
-    return found;
-  };
-  const delimiter = [",", ";", "\t"].sort((a, b) => uses(b) - uses(a))[0];
-  let rows: string[][];
+  let table: CsvTable;
   try {
-    rows = parseCsv(text, delimiter);
+    table = readTable(bytes);
   } catch (error) {
     if (!(error instanceof CsvError)) throw error;
     return refuse(error.message);
   }
-  // Some exports start with lines about the project; the header is the first row with known columns.
-  let headerAt = -1;
-  let columns: Partial<Record<Column, number>> = {};
-  for (let i = 0; i < Math.min(rows.length, 15); i++) {
-    const found = columnsOf(rows[i]);
-    if (Object.keys(found).length >= 2 && found.designator !== undefined) {
-      headerAt = i;
-      columns = found;
-      break;
-    }
-  }
+  const { rows, header, columns, data } = table;
   const expected =
     "A BOM has the columns Designator, Comment (or Value) and Footprint, and a part number when you have one. A placement file has Designator, Mid X, Mid Y, Layer and Rotation.";
-  if (headerAt < 0)
+  if (!header)
     return {
       ok: false,
       kind: hint ?? "bom",
@@ -197,12 +270,10 @@ export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
       warnings: [],
       rows: rows.length,
     };
-  const header = rows[headerAt];
-  const data = rows.slice(headerAt + 1).filter((r) => r.length > 1 || r[0] !== "");
   const isPlacement = columns.x !== undefined && columns.y !== undefined;
   const problems: string[] = [];
   const warnings: string[] = [];
-  const cell = (row: string[], column: Column) => (columns[column] === undefined ? "" : (row[columns[column]!] ?? ""));
+  const cell = (row: string[], column: Column) => cellOf(columns, row, column);
   if (!data.length) problems.push("The file has a header but no rows.");
 
   if (isPlacement) {
@@ -248,6 +319,7 @@ export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
     else cost += price * count;
   }
   if (empty) problems.push(`${empty} ${empty === 1 ? "line has" : "lines have"} no designator.`);
+  if (components > maxCsvRows) problems.push(tooManyComponents);
   if (columns.partNumber === undefined)
     warnings.push("The BOM has no part number column. Summonmade chooses parts by value and footprint, and asks you when a part is not clear.");
   else if (withoutNumber) warnings.push(`${withoutNumber} ${withoutNumber === 1 ? "line has" : "lines have"} no part number.`);

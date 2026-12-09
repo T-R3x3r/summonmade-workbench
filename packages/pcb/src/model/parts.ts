@@ -98,6 +98,8 @@ export function partsFromCircuitJson(cj: CircuitJson): PartInfo[] {
         side: pcb.layer === "bottom" ? "bottom" : "top",
         // A component with doNotPlace, such as a test pad, stays on the board but out of the BOM.
         ...(pcb.do_not_place === true ? { dnp: true } : {}),
+        // The KiCad import keeps the "Exclude from bill of materials" attribute of a footprint.
+        ...(pcb.metadata?.kicad_footprint?.attributes?.exclude_from_bom === true ? { excludeFromBom: true } : {}),
       } satisfies PartInfo;
     });
 }

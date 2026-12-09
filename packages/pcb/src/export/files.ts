@@ -6,10 +6,10 @@
  */
 import { convertCircuitJsonToGerberFiles } from "circuit-json-to-gerber";
 import { CircuitJsonToKicadPcbConverter, CircuitJsonToKicadProConverter, CircuitJsonToKicadSchConverter } from "circuit-json-to-kicad";
-import { convertCircuitJsonToPickAndPlaceCsv } from "circuit-json-to-pnp-csv";
 import { DEFAULT_LIMITS } from "../checks/profile";
 import { bomCsv, partsFromCircuitJson, withoutSupplierCodes } from "../model/parts";
 import type { CircuitJson, PartInfo } from "../model/types";
+import { pickAndPlaceCsv } from "./placement";
 import { widenSilkscreen, widenSilkscreenApertures } from "./silkscreen";
 
 export interface ExportFile {
@@ -24,8 +24,8 @@ export interface ExportResult {
 
 /**
  * Writes every file; a step that fails is reported and the other steps still run. The bill of
- * materials comes from the parts of the board (values, footprints, manufacturer part numbers);
- * without parts, from the Circuit JSON. The files are for people, so supplier part codes stay out.
+ * materials and the parts of the pick-and-place list come from the parts of the board (values,
+ * footprints, manufacturer part numbers); without parts, from the Circuit JSON. The files are for people, so supplier part codes stay out.
  * The Gerber files have no silkscreen stroke under `minSilkWidth` (by default the silkscreen line
  * width of the default limits), so that the factory prints every line.
  */
@@ -47,8 +47,9 @@ export async function exportFiles(board: CircuitJson, project = "board", parts?:
   await step("Gerber and drill files", () =>
     Object.entries(widenSilkscreenApertures(convertCircuitJsonToGerberFiles(widenSilkscreen(cj, minSilk) as never) as Record<string, string>, minSilk)).map(([name, content]) => ({ name: `gerber/${name}`, content })),
   );
-  await step("Bill of materials", () => [{ name: "bom.csv", content: bomCsv(parts ?? partsFromCircuitJson(cj)) }]);
-  await step("Pick and place", () => [{ name: "pick-and-place.csv", content: convertCircuitJsonToPickAndPlaceCsv(cj as never) }]);
+  const bomParts = parts ?? partsFromCircuitJson(cj);
+  await step("Bill of materials", () => [{ name: "bom.csv", content: bomCsv(bomParts) }]);
+  await step("Pick and place", () => [{ name: "pick-and-place.csv", content: pickAndPlaceCsv(cj, bomParts) }]);
   await step("KiCad board", () => {
     const c = new CircuitJsonToKicadPcbConverter(cj as never, { projectName: project });
     c.runUntilFinished();

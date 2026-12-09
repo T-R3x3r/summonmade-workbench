@@ -56,16 +56,21 @@ before(async () => {
 });
 after(() => server.close());
 
+/** The addresses that the loopback address sent the browser to. */
+const landed: string[] = [];
+
 /** Plays the browser: opens the authorization page and follows the redirect to the loopback address. */
 const browser = (url: string) => {
   void (async () => {
     const page = await fetch(url, { redirect: "manual" });
-    await fetch(page.headers.get("location")!);
+    const back = await fetch(page.headers.get("location")!, { redirect: "manual" });
+    landed.push(back.headers.get("location") ?? "");
   })();
 };
 
 test("the browser sign-in trades the code and the PKCE verifier for tokens", async () => {
   const tokens = await browserLogin(server.url, { open: browser, log: () => {}, timeoutMs: 10_000 });
+  assert.deepEqual(landed, [`${server.url}/connect/done/`]);
   assert.equal(tokens.accessToken, "access_1");
   assert.equal(tokens.refreshToken, "refresh_1");
   assert.equal(tokens.clientId, "client_1");
@@ -85,9 +90,11 @@ test("the client sends the access token and refreshes the token before it expire
 });
 
 test("a refused sign-in stops with a message", async () => {
+  let stopped: Promise<Response> | undefined;
   const refuse = (url: string) => {
     const redirect = new URL(url).searchParams.get("redirect_uri")!;
-    void fetch(`${redirect}?error=access_denied&error_description=The+person+said+no`);
+    stopped = fetch(`${redirect}?error=access_denied&error_description=The+person+said+no`, { redirect: "manual" });
   };
   await assert.rejects(browserLogin(server.url, { open: refuse, log: () => {}, timeoutMs: 10_000 }), /The person said no/);
+  assert.equal((await stopped)?.headers.get("location"), `${server.url}/connect/done/?status=stopped`);
 });

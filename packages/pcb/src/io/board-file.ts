@@ -4,7 +4,7 @@
  * Node and in the browser; the caller reads the files.
  */
 import { KicadToCircuitJsonConverter } from "kicad-to-circuit-json";
-import { readKicadBoardFacts, type KicadReadOptions } from "../kicad/footprints";
+import { readKicadBoardFacts, readKicadSymbolPartNumbers, type KicadPartNumbers, type KicadReadOptions } from "../kicad/footprints";
 import { partsFromCircuitJson } from "../model/parts";
 import type { BoardDoc, CircuitJson } from "../model/types";
 
@@ -32,9 +32,17 @@ export function boardFromText(name: string, text: string, companions: KicadCompa
     converter.runUntilFinished();
     const circuitJson = converter.getOutput() as CircuitJson;
     const facts = readKicadBoardFacts(text, options);
+    const symbols = companions.sch ? readKicadSymbolPartNumbers(companions.sch, options) : new Map<string, KicadPartNumbers>();
+    // The footprint name without its library ("C_0402_1005Metric") keeps the package size for the BOM.
     const parts = partsFromCircuitJson(circuitJson).map((part) => {
       const fp = facts.footprints.find((f) => f.reference === part.ref);
-      return fp ? { ...part, partNumber: part.partNumber ?? fp.partNumber, supplierPart: part.supplierPart ?? fp.supplierPart } : part;
+      const symbol = symbols.get(part.ref);
+      return {
+        ...part,
+        footprint: fp?.footprint.replace(/^[^:]*:/, "") || part.footprint,
+        partNumber: part.partNumber ?? fp?.partNumber ?? symbol?.partNumber,
+        supplierPart: part.supplierPart ?? fp?.supplierPart ?? symbol?.supplierPart,
+      };
     });
     return { id: title, name: title, source: "kicad", circuitJson, parts, look: { ...DEFAULT_LOOK, thickness: facts.thickness } };
   }

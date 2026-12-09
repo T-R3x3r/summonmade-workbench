@@ -4,6 +4,12 @@ Every release of the Summonmade Workbench. The versions follow [Semantic Version
 
 ## [Unreleased]
 
+### Fixed
+
+- The BOM of a KiCad board (`summonmade board export`, the desktop app and the editor) has the footprint name of each part, such as `C_0402_1005Metric`, and the manufacturer part number from the footprint or the schematic symbol (`MPN`, `Manufacturer_Part_Number`, `Part Number` and the other usual field names), also when only the library symbol of the schematic has the field.
+- A part that KiCad excludes from the bill of materials stays out of the BOM and out of the pick-and-place list. The factory refuses a pick-and-place list with a designator that the BOM does not have.
+- The check of a BOM fails for a file that names more than 100,000 components, and a column such as `MPN` comes before a part number column with a shop name in front.
+
 ## [0.1.4] - 2026-12-09
 
 ### Added

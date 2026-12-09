@@ -3,7 +3,8 @@
  * and part numbers of every footprint, the 3D model of every footprint with its offset, scale and
  * rotation, the colors of the board from the stackup, the copper zones with their fill settings, and
  * the pads whose zone connection differs from the zone. Coordinates stay in KiCad millimeters
- * (y down); the caller maps them to board coordinates.
+ * (y down); the caller maps them to board coordinates. Also reads the part numbers of the symbols
+ * of a .kicad_sch file.
  */
 import { child, children, head, numbers, parseSExpr, type SExpr } from "./sexpr";
 
@@ -15,7 +16,15 @@ export interface KicadModel {
   rotate: [number, number, number];
 }
 
-export interface KicadFootprint {
+/** The part numbers in the properties of a footprint or symbol; an empty property counts as missing. */
+export interface KicadPartNumbers {
+  /** The manufacturer part number. */
+  partNumber?: string;
+  /** The part code of the factory's parts catalog. */
+  supplierPart?: string;
+}
+
+export interface KicadFootprint extends KicadPartNumbers {
   reference: string;
   value: string;
   footprint: string;
@@ -23,10 +32,6 @@ export interface KicadFootprint {
   x: number;
   y: number;
   rotation: number;
-  /** The manufacturer part number. */
-  partNumber?: string;
-  /** The part code of the factory's parts catalog. */
-  supplierPart?: string;
   /** Pad numbers with a zone connection of their own: 0 none, 1 thermal, 2 solid, 3 thermal for plated holes. */
   padZoneConnect: Record<string, number>;
   /** The zone connection of the footprint, for pads without their own. */
@@ -82,8 +87,40 @@ const xyz = (e: SExpr[] | undefined, fallback: [number, number, number]): [numbe
   return v.length === 3 ? [v[0], v[1], v[2]] : fallback;
 };
 
+/** The (property "Name" "text") items of a footprint or symbol, by name. */
+function propertiesOf(e: SExpr[]): Record<string, string> {
+  const props: Record<string, string> = {};
+  for (const p of children(e, "property")) if (typeof p[1] === "string" && typeof p[2] === "string") props[p[1]] = p[2];
+  return props;
+}
+
+function partNumbersOf(props: Record<string, string>, options: KicadReadOptions): KicadPartNumbers {
+  const mpnKey = MPN_KEYS.find((k) => props[k]?.trim());
+  const supplierKey = [...(options.supplierFields ?? []), ...SUPPLIER_KEYS].find((k) => props[k]?.trim());
+  return { partNumber: mpnKey ? props[mpnKey].trim() : undefined, supplierPart: supplierKey ? props[supplierKey].trim() : undefined };
+}
+
+/**
+ * The part numbers of the symbols of a .kicad_sch file, by reference. A field of the placed symbol
+ * comes first; a field that only the library symbol of the schematic has counts too.
+ */
+export function readKicadSymbolPartNumbers(text: string, options: KicadReadOptions = {}): Map<string, KicadPartNumbers> {
+  const root = parseSExpr(text);
+  const library = new Map<string, Record<string, string>>();
+  for (const s of children(child(root, "lib_symbols") ?? [], "symbol")) if (typeof s[1] === "string") library.set(s[1], propertiesOf(s));
+  const found = new Map<string, KicadPartNumbers>();
+  for (const s of children(root, "symbol")) {
+    const own = propertiesOf(s);
+    const libId = child(s, "lib_id")?.[1];
+    const inherited = typeof libId === "string" ? (library.get(libId) ?? {}) : {};
+    const props = { ...inherited, ...Object.fromEntries(Object.entries(own).filter(([, v]) => v.trim())) };
+    const reference = own.Reference;
+    if (reference && !reference.endsWith("?")) found.set(reference, partNumbersOf(props, options));
+  }
+  return found;
+}
+
 export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}): KicadBoardFacts {
-  const supplierKeys = [...(options.supplierFields ?? []), ...SUPPLIER_KEYS];
   const root = parseSExpr(text);
   const general = child(root, "general");
   const setup = child(root, "setup");
@@ -106,10 +143,7 @@ export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}
   if (typeof finish === "string") facts.finish = finish;
 
   for (const fp of children(root, "footprint")) {
-    const props: Record<string, string> = {};
-    for (const p of children(fp, "property")) {
-      if (typeof p[1] === "string" && typeof p[2] === "string") props[p[1]] = p[2];
-    }
+    const props = propertiesOf(fp);
     // KiCad 6 and older keep the reference and value in fp_text items.
     for (const t of children(fp, "fp_text")) {
       if (t[1] === "reference" && typeof t[2] === "string") props.Reference ??= t[2];
@@ -125,8 +159,6 @@ export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}
         scale: xyz(child(m, "scale"), [1, 1, 1]),
         rotate: xyz(child(m, "rotate"), [0, 0, 0]),
       }));
-    const mpnKey = MPN_KEYS.find((k) => props[k]);
-    const supplierKey = supplierKeys.find((k) => props[k]);
     const padZoneConnect: Record<string, number> = {};
     for (const pad of children(fp, "pad")) {
       const zc = numbers(child(pad, "zone_connect"))[0];
@@ -140,8 +172,7 @@ export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}
       x: at[0] ?? 0,
       y: at[1] ?? 0,
       rotation: at[2] ?? 0,
-      partNumber: mpnKey ? props[mpnKey] : undefined,
-      supplierPart: supplierKey ? props[supplierKey] : undefined,
+      ...partNumbersOf(props, options),
       padZoneConnect,
       zoneConnect: numbers(child(fp, "zone_connect"))[0],
       excludeFromBom: attr.includes("exclude_from_bom"),

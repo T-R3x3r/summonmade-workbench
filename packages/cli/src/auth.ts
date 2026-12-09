@@ -59,10 +59,6 @@ export function openBrowser(url: string) {
   }
 }
 
-const page = (title: string, text: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<style>body{font-family:system-ui,sans-serif;background:#f6f1e8;color:#1d1a16;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:28rem;padding:2rem}h1{font-size:1.6rem;margin:0 0 .5rem}p{line-height:1.5;margin:0}</style>
-</head><body><main><h1>${title}</h1><p>${text}</p></main></body></html>`;
-
 async function form(url: string, fields: Record<string, string | undefined>) {
   const body = new URLSearchParams();
   for (const [key, value] of Object.entries(fields)) if (value !== undefined) body.set(key, value);
@@ -118,12 +114,8 @@ export async function browserLogin(base: string, options: LoginOptions = {}): Pr
     }
     const error = url.searchParams.get("error");
     const ok = !error && url.searchParams.get("state") === state && url.searchParams.get("code");
-    response.writeHead(ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8", Connection: "close" });
-    response.end(
-      ok
-        ? page("Signed in", "The Summonmade CLI is signed in. You can close this tab and go back to the terminal.")
-        : page("Sign-in stopped", "The sign-in did not finish. Go back to the terminal and run summonmade login again."),
-    );
+    // The server's page tells the person the result, in the design of the website.
+    response.writeHead(302, { Location: `${base}/connect/done/${ok ? "" : "?status=stopped"}`, Connection: "close" }).end();
     if (ok) resolveCode(url.searchParams.get("code")!);
     else rejectCode(new AuthError(error ? `The sign-in stopped: ${url.searchParams.get("error_description") ?? error}.` : "The sign-in answer did not match. Try again."));
   });
