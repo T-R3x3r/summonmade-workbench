@@ -11,7 +11,7 @@ import { baseName, ZipError, zipEntries, zipRead, type ZipEntry } from "./zip";
  * the file declares.
  */
 
-type Layer =
+export type Layer =
   | "outline"
   | "top-copper"
   | "bottom-copper"
@@ -40,7 +40,7 @@ const layerNames: Record<Exclude<Layer, "inner-copper">, string> = {
 /** File name rules, tried in order. The outline comes first because .gm1 would else read as an inner layer. */
 const nameRules: [RegExp, Layer][] = [
   [/edge[._-]?cuts|\.(gko|gm1|gml|gm|dim|oln|gbrd)$|board[ _-]?outline|outline|profile|mechanical[ _-]?1\b/, "outline"],
-  [/\b(npth|pth)\b.*\.(drl|txt|xln|exc|nc)$|\.(drl|xln|drd|exc)$|drill/, "drill"],
+  [/\b(npth|pth)\b.*\.(drl|txt|xln|exc|nc)$|[-_ ](non[-_ ]?)?plated\.txt$|\.(drl|xln|drd|exc)$|drill/, "drill"],
   [/f[._]cu|\.(gtl|cmp|top)$|top[ _-]?layer|copper[ _-]?top/, "top-copper"],
   [/b[._]cu|\.(gbl|sol|bot)$|bottom[ _-]?layer|copper[ _-]?bottom/, "bottom-copper"],
   [/in\d+[._]cu|\.(g\d+|gp\d+|in\d+|ly\d+)$|inner[ _-]?layer[ _-]?\d+/, "inner-copper"],
@@ -56,7 +56,7 @@ const nameRules: [RegExp, Layer][] = [
 const ignored = /(^|\/)(__macosx|\.ds_store)|\.(gbrjob|pdf|png|jpe?g|txt|md|html?|ipc|csv|pos|xlsx?|rpt|zip|step|stp|kicad_\w+|json)$/;
 
 /** The layer that a Gerber X2 file function names, as in %TF.FileFunction,Copper,L1,Top*%. */
-function fileFunction(head: string): Layer | null {
+export function fileFunction(head: string): Layer | null {
   const match = /%TF\.FileFunction,([^*%]*)\*%/.exec(head);
   if (!match) return null;
   const [kind, a = "", b = ""] = match[1].split(",").map((s) => s.trim().toLowerCase());
@@ -170,7 +170,8 @@ function arcExtents(
   }
 }
 
-function classify(name: string): Layer | null {
+/** The layer that the name of a file in a Gerber zip tells, or null when the name does not tell. */
+export function classify(name: string): Layer | null {
   const lower = baseName(name).toLowerCase();
   for (const [rule, layer] of nameRules) if (rule.test(lower)) return layer;
   return null;

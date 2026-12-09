@@ -2,6 +2,15 @@
 
 Every release of the Summonmade Workbench. The versions follow [Semantic Versioning](https://semver.org); the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## [Unreleased]
+
+## [0.1.3] - 2026-12-09
+
+### Fixed
+
+- The check of a Gerber zip reads the NC drill files of Altium Designer (`<board>-Plated.TXT` and `<board>-NonPlated.TXT`) as drill files.
+- The autorouter routes around keepouts and unplated holes, as around pads.
+
 ## [0.1.2] - 2026-12-09
 
 The first release that the release workflow publishes to npm with trusted publishing and provenance.

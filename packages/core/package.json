@@ -1,6 +1,6 @@
 {
   "name": "@summonmade/workbench-core",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "The core of the Summonmade Workbench: the standard factory profile, file checks for STL, 3MF, STEP, DXF, Gerber and BOM files, and the design model.",
   "license": "Apache-2.0",
   "type": "module",

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { checkFile } from "@summonmade/workbench-core/checks";
 import type { FileCheck } from "@summonmade/workbench-core/checks/types";
 import { boardRules, drillSizes, thinnestLine } from "@summonmade/workbench-core/checks/board-rules";
+import { classify } from "@summonmade/workbench-core/checks/gerber";
 import { type Context, material, type ProcessId, profile, profileLabel, rule, technology, validateProfile } from "@summonmade/workbench-core/profile";
 
 declare const __TEST_ROOT__: string;
@@ -66,6 +67,12 @@ test("a Gerber zip with two copper layers, the outline and the drill file", asyn
   const rules = Object.fromEntries((gerber.rules ?? []).map((r) => [r.id, r]));
   assert.equal(rules["pcb.size.max"]?.status, "pass");
   assert.equal(rules["pcb.hole.size"]?.status, "pass");
+});
+
+test("drill file names of KiCad, Altium and Fusion read as drill files", () => {
+  for (const name of ["board-PTH.drl", "board-NPTH.drl", "Board-Plated.TXT", "Board-NonPlated.TXT", "Board-RoundHoles-Plated.TXT", "NC Drill/drill_1_16.xln"])
+    assert.equal(classify(name), "drill", name);
+  for (const name of ["Board.TXT", "readme.txt", "Board-Report.TXT"]) assert.equal(classify(name), null, name);
 });
 
 test("a Gerber zip without an outline fails", async () => {
