@@ -2,6 +2,16 @@
 
 Every release of the Summonmade Workbench. The versions follow [Semantic Versioning](https://semver.org); the format follows [Keep a Changelog](https://keepachangelog.com).
 
+## [0.1.2] - 2026-12-09
+
+The first release that the release workflow publishes to npm with trusted publishing and provenance.
+
+### Added
+
+- `summonmade catalog search <query>` and `summonmade catalog part <number>`: search the factory catalog of mechanical and mechatronic parts (shafts, bearings, screws, profiles, pneumatics, motors, cables), and look up the price, the days to dispatch and the stock of a part number. Order a catalog part with the process `catalog-part` and the part number as the material.
+- The MCP tools `search_catalog_parts` and `get_catalog_part`; the local MCP server now has one tool for each of the 45 API operations.
+- The process `catalog-part` in `orders create` and `orders update`.
+
 ## [0.1.1] - 2026-12-09
 
 The first release on npm: `npx summonmade` runs the command-line tool.
@@ -25,5 +35,6 @@ The first public release.
 - `@summonmade/workbench-core`: the file checks and the standard factory profile with 211 rules.
 - `@summonmade/pcb`: the PCB editor, the board checks, KiCad import and the export of Gerber, drill, BOM, pick-and-place and KiCad files.
 
+[0.1.2]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.2
 [0.1.1]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.1
 [0.1.0]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.0

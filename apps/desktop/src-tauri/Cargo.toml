@@ -1,6 +1,6 @@
 [package]
 name = "summonmade-workbench"
-version = "0.1.1"
+version = "0.1.2"
 description = "The Summonmade Workbench desktop app: check design files against the factory rules and edit circuit boards."
 authors = ["Summonmade"]
 license = "Apache-2.0"

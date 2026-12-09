@@ -140,6 +140,34 @@ summonmade catalog options <process>
 
 API: `getCatalogOptions`.
 
+### summonmade catalog search
+
+Search the factory catalog of mechanical and mechatronic parts: shafts, bearings, screws, profiles, pneumatics, motors, cables and more.
+
+```sh
+summonmade catalog search <query>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--page <number>` | The page of 20 results; the first page when not given. |
+
+API: `searchCatalogParts`.
+
+### summonmade catalog part
+
+Look up a part number (price, days to dispatch, stock) or a series code (parameters and part number templates) of the factory catalog.
+
+```sh
+summonmade catalog part <number>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--quantity <number>` | The pieces to price; 1 when not given. |
+
+API: `getCatalogPart`.
+
 ### summonmade orders list
 
 List the orders in your account, the most recently changed first.
@@ -165,8 +193,8 @@ summonmade orders create
 | Flag | What it does |
 | --- | --- |
 | `--title <string>` | Required. A short name for the order, as people call the product or the part. |
-| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
-| `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. |
+| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
+| `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
 | `--quantity <number>` | The number of pieces of each part. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
@@ -200,8 +228,8 @@ summonmade orders update <order>
 | Flag | What it does |
 | --- | --- |
 | `--title <string>` | Required. A short name for the order, as people call the product or the part. |
-| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
-| `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. |
+| `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
+| `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
 | `--quantity <number>` | The number of pieces of each part. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |

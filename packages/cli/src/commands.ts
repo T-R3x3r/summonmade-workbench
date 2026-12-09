@@ -218,6 +218,8 @@ apiCommand(["webhooks", "delete"], "Keys and webhooks", "deleteWebhook", ["id:we
 
 apiCommand(["catalog"], "Orders", "getCatalog", [], views.catalog);
 apiCommand(["catalog", "options"], "Orders", "getCatalogOptions", ["process"]);
+apiCommand(["catalog", "search"], "Orders", "searchCatalogParts", ["q:query"], undefined, "Search the factory catalog of mechanical and mechatronic parts: shafts, bearings, screws, profiles, pneumatics, motors, cables and more.");
+apiCommand(["catalog", "part"], "Orders", "getCatalogPart", ["number"], undefined, "Look up a part number (price, days to dispatch, stock) or a series code (parameters and part number templates) of the factory catalog.");
 apiCommand(["orders", "list"], "Orders", "listOrders", [], views.orders);
 apiCommand(["orders", "create"], "Orders", "createOrder", [], (d) => views.order(d));
 apiCommand(["orders", "get"], "Orders", "getOrder", ["id:order"], views.orderDetail);

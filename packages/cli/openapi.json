@@ -138,7 +138,7 @@
       "post": {
         "operationId": "verifyClaim",
         "summary": "Send the code from the person's email. Then the account belongs to that person.",
-        "description": "If the address already has an account, the agent's orders and keys move into it, and the key acts for that account.",
+        "description": "If the address already has an account, the agent's orders, designs, keys and webhooks move into it, and the key acts for that account.",
         "tags": [
           "agents"
         ],
@@ -349,7 +349,8 @@
                 "cnc",
                 "sheet-metal",
                 "stencil",
-                "flex-heater"
+                "flex-heater",
+                "catalog-part"
               ],
               "description": "The process, such as pcb or stencil."
             }
@@ -375,6 +376,125 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CatalogOptions"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/parts": {
+      "get": {
+        "operationId": "searchCatalogParts",
+        "summary": "Search the factory catalog of mechanical and mechatronic parts: linear shafts, bearings, screws, profiles, pneumatics, motors, cables and more. Order a part with the process catalog-part and the part number as the material.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "description": "The words to search, such as \"linear shaft\", or a part number.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "The words to search, such as \"linear shaft\", or a part number."
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "The page of 20 results; the first page when not given.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The page of 20 results; the first page when not given.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPartList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/parts/{number}": {
+      "get": {
+        "operationId": "getCatalogPart",
+        "summary": "Look up a part number or a series code of the factory catalog. A part number gives the price for the quantity, the days to dispatch, the stock and whether an order can take the part. A series code gives the parameters and the templates of its part numbers.",
+        "description": "A template has a bracket for each free value, such as L[20~600/1]: a value from 20 to 600 in steps of 1. Write the value in place of the bracket to make the part number, such as L100.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "description": "The part number, such as BAGB-M1G1-B-B-N-D6-L100-M3-N3, or the series code, such as BAGB.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The part number, such as BAGB-M1G1-B-B-N-D6-L100-M3-N3, or the series code, such as BAGB."
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "required": false,
+            "description": "The pieces to price; 1 when not given.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The pieces to price; 1 when not given.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPart"
                 }
               }
             }
@@ -3376,7 +3496,8 @@
               "cnc",
               "sheet-metal",
               "stencil",
-              "flex-heater"
+              "flex-heater",
+              "catalog-part"
             ],
             "description": "How the part is made."
           },
@@ -3384,7 +3505,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote."
+            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example \"BAGB-M1G1-B-B-N-D6-L100-M3-N3\"; GET /api/v1/catalog/parts finds it."
           },
           "finish": {
             "type": "string",
@@ -3445,14 +3566,15 @@
               "cnc",
               "sheet-metal",
               "stencil",
-              "flex-heater"
+              "flex-heater",
+              "catalog-part"
             ]
           },
           "material": {
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote."
+            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example \"BAGB-M1G1-B-B-N-D6-L100-M3-N3\"; GET /api/v1/catalog/parts finds it."
           },
           "finish": {
             "type": "string",
@@ -4038,7 +4160,8 @@
               "cnc",
               "sheet-metal",
               "stencil",
-              "flex-heater"
+              "flex-heater",
+              "catalog-part"
             ],
             "description": "How the part is made."
           },
@@ -4046,7 +4169,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote."
+            "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example \"BAGB-M1G1-B-B-N-D6-L100-M3-N3\"; GET /api/v1/catalog/parts finds it."
           },
           "finish": {
             "type": "string",
@@ -4424,7 +4547,8 @@
                 "cnc",
                 "sheet-metal",
                 "stencil",
-                "flex-heater"
+                "flex-heater",
+                "catalog-part"
               ],
               "description": "How the part is made."
             },
@@ -5922,7 +6046,8 @@
                     "cnc",
                     "sheet-metal",
                     "stencil",
-                    "flex-heater"
+                    "flex-heater",
+                    "catalog-part"
                   ]
                 },
                 "materials": {
@@ -6015,7 +6140,8 @@
               "cnc",
               "sheet-metal",
               "stencil",
-              "flex-heater"
+              "flex-heater",
+              "catalog-part"
             ]
           },
           "source": {
@@ -6798,6 +6924,265 @@
           "checkedAt",
           "fields",
           "rules"
+        ]
+      },
+      "CatalogPartList": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The number of results of the search at the factory."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "description": "A series code (kind series) or a part number (kind part): GET /api/v1/catalog/parts/{number} reads it."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "series",
+                    "part"
+                  ],
+                  "description": "series: a family of parts whose part numbers come from templates with free values, such as a length. part: one part with a fixed part number."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "fromCents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The lowest unit price at the factory, in US cents, before shipping, the service and the taxes; null when unknown."
+                },
+                "days": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The days to dispatch at the factory; null when unknown."
+                }
+              },
+              "required": [
+                "number",
+                "kind",
+                "name",
+                "category",
+                "fromCents",
+                "days"
+              ]
+            },
+            "description": "The series and parts of the page, the best match first."
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ]
+      },
+      "CatalogPart": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "The part number, or the series code."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "series",
+              "part"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "description": "A series: the parameters of its parts.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "description": "The code in the part number."
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "text"
+                    ]
+                  },
+                  "description": "The values of a choice; empty for a free value."
+                },
+                "range": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        },
+                        "step": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max",
+                        "step"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The limits of a free value: from min to max, a multiple of step."
+                }
+              },
+              "required": [
+                "name",
+                "choices",
+                "range"
+              ]
+            }
+          },
+          "templates": {
+            "description": "A series: the first 100 templates of its part numbers.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "template": {
+                  "type": "string",
+                  "description": "A template of part numbers, such as BAGB-M1G1-B-B-N-D6-L[20~600/1]-M3-N3: write a value from 20 to 600 in place of [20~600/1], such as L100."
+                },
+                "fromCents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The lowest unit price, in US cents."
+                },
+                "days": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "template",
+                "fromCents",
+                "days"
+              ]
+            }
+          },
+          "templateCount": {
+            "description": "A series: the number of its templates.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unitCents": {
+            "description": "A part: the unit price for the quantity, in US cents, before shipping, the service and the taxes.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "totalCents": {
+            "description": "A part: the price of the quantity, in US cents.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "days": {
+            "description": "A part: the days to dispatch at the factory.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "stock": {
+            "description": "A part: the pieces in stock; the factory makes the rest to order.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "grams": {
+            "description": "A part: the weight of the quantity.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "orderable": {
+            "description": "A part: true when an order of the process catalog-part can take the part.",
+            "type": "boolean"
+          },
+          "problems": {
+            "description": "A part: why the factory does not take the part, one sentence each.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "number",
+          "kind",
+          "name"
         ]
       },
       "WebhookEvent": {

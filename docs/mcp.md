@@ -31,6 +31,8 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | `delete_api_key` | Delete an API key. It stops working at once. |
 | `get_catalog` | List the processes, their materials and finishes, and the delivery countries. No sign-in needed. |
 | `get_catalog_options` | List the choices of a process: the fields of an order part, the materials with their finishes, colors, layers and thicknesses, the factory's advanced board options or stencil sizes, and the rules of the factory's order form. No sign-in needed. |
+| `search_catalog_parts` | Search the factory catalog of mechanical and mechatronic parts: linear shafts, bearings, screws, profiles, pneumatics, motors, cables and more. Order a part with the process catalog-part and the part number as the material. |
+| `get_catalog_part` | Look up a part number or a series code of the factory catalog. A part number gives the price for the quantity, the days to dispatch, the stock and whether an order can take the part. A series code gives the parameters and the templates of its part numbers. |
 | `list_orders` | List the orders in your account, the most recently changed first. |
 | `create_order` | Start an order as a draft. Then upload the files and submit the order for a quote. |
 | `get_order` | Read an order with the assembly guide and every event of the order. |

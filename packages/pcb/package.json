@@ -1,6 +1,6 @@
 {
   "name": "@summonmade/pcb",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The Summonmade PCB editor: board document with edit history, live checks against a factory profile, walkaround router, pour refill, 3D view, Gerber, BOM and pick-and-place export, KiCad import facts.",
   "license": "Apache-2.0",
   "type": "module",
