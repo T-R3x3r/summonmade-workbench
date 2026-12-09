@@ -38,6 +38,8 @@ jobs:
         run: node packages/cli/scripts/smoke.mjs
       - name: Docs match the code
         run: node scripts/docs.mjs --check
+      - name: CLAUDE.md is a copy of AGENTS.md
+        run: git diff --no-index --exit-code AGENTS.md CLAUDE.md
 
   api:
     name: API description is current

@@ -183,7 +183,7 @@ npm run build          # the CLI in packages/cli/dist
 npm run desktop        # the desktop app in development mode (needs Rust and the Tauri prerequisites)
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the layout, the checks and how to send a change. [docs/architecture.md](docs/architecture.md) shows how the packages fit together.
+[AGENTS.md](AGENTS.md) has the layout, the commands and the rules, for people and coding agents. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change. [docs/architecture.md](docs/architecture.md) shows how the packages fit together.
 
 ## Security
 
