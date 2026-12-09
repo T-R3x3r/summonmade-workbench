@@ -1,0 +1,91 @@
+name: Summonmade checks
+description: Check every design file and circuit board in a folder against the factory rules with the summonmade CLI. Shows a job summary and fails the job when a part cannot be made.
+author: Summonmade
+branding:
+  icon: check-circle
+  color: orange
+
+inputs:
+  path:
+    description: The folder with the design files. Subfolders count too.
+    default: "."
+  fail-on:
+    description: "fail: failed checks fail the job. warn: warnings fail the job too."
+    default: fail
+  kicad:
+    description: "auto: install KiCad and run the KiCad design rule check when the folder has a .kicad_pcb board. true: always. false: never."
+    default: auto
+  kicad-version:
+    description: The KiCad release series to install on Ubuntu, from the KiCad PPA.
+    default: "10.0"
+  version:
+    description: The version of the summonmade CLI from npm. Empty takes the CLI of this action.
+    default: ""
+
+outputs:
+  result:
+    description: "The result of the checks: pass, warn, fail, or skip when the folder has no design files."
+    value: ${{ steps.check.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Install the summonmade CLI
+      id: cli
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        built="$ACTION_PATH/packages/cli/dist/summonmade.mjs"
+        if [ -z "$VERSION" ] && [ -f "$built" ]; then
+          cli="$built"
+        else
+          version="${VERSION:-$(node -p "require(process.argv[1]).version" "$ACTION_PATH/packages/cli/package.json")}"
+          npm install --prefix "$RUNNER_TEMP/summonmade-cli" --no-audit --no-fund --loglevel error "summonmade@$version"
+          cli="$RUNNER_TEMP/summonmade-cli/node_modules/summonmade/dist/summonmade.mjs"
+        fi
+        node "$cli" --version
+        echo "path=$cli" >> "$GITHUB_OUTPUT"
+
+    - name: Look for KiCad boards
+      id: kicad
+      shell: bash
+      env:
+        KICAD: ${{ inputs.kicad }}
+        CHECK_PATH: ${{ inputs.path }}
+        SUMMONMADE_CLI: ${{ steps.cli.outputs.path }}
+      run: |
+        run=false
+        if [ "$KICAD" = "true" ]; then
+          run=true
+        elif [ "$KICAD" = "auto" ] && node "$SUMMONMADE_CLI" files list "$CHECK_PATH" --json | grep -q '"kind": "kicad-board"'; then
+          run=true
+        fi
+        echo "run=$run" >> "$GITHUB_OUTPUT"
+
+    - name: Install KiCad
+      if: steps.kicad.outputs.run == 'true' && runner.os == 'Linux'
+      shell: bash
+      env:
+        KICAD_VERSION: ${{ inputs.kicad-version }}
+      run: |
+        sudo add-apt-repository --yes "ppa:kicad/kicad-${KICAD_VERSION}-releases"
+        sudo apt-get update --quiet
+        sudo apt-get install --yes --quiet --no-install-recommends kicad
+        kicad-cli version
+
+    - name: Run the checks
+      id: check
+      shell: bash
+      env:
+        SUMMONMADE_CLI: ${{ steps.cli.outputs.path }}
+        CHECK_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        KICAD: ${{ steps.kicad.outputs.run }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: node "$ACTION_PATH/scripts/check-action.mjs"

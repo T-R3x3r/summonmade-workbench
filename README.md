@@ -150,6 +150,7 @@ The remote server is in the [official MCP registry](https://registry.modelcontex
 | `check_files` | The upload checks of the factory on local files. |
 | `profile_rules` | The rules of the standard factory profile. |
 | `check_board_file`, `export_board_file` | Board checks and manufacturing files for a local board. |
+| `kicad_rules` | KiCad design rules (`.kicad_dru`) with the factory limits for a board. |
 | `kicad_erc`, `kicad_drc` | The checks of KiCad, when KiCad is installed. |
 
 The platform tools cover orders, files, quotes, payments, designs, boards, API keys and webhooks: `create_order`, `upload_file`, `submit_order`, `get_order`, `pay_order` and 38 more. The [full list](docs/mcp.md) has every tool.
@@ -162,11 +163,37 @@ The platform tools cover orders, files, quotes, payments, designs, boards, API k
 | Orders | `catalog`, `orders list/create/get/update/submit/cancel/message/wait`, `quote`, `pay`, `files upload/download/delete`, `guide get/set` |
 | Designs | `designs list/create/get/update/delete/undo/redo/order/picture`, `parts set/remove/mesh/picture`, `boards set/get/edit/check/look` |
 | Keys and webhooks | `keys list/create/delete`, `webhooks list/create/delete` |
-| Local | `check`, `files list`, `profile`, `board check`, `board export`, `kicad erc`, `kicad drc` |
+| Local | `check`, `files list`, `profile`, `board check`, `board export`, `kicad rules`, `kicad erc`, `kicad drc` |
 | Agents | `mcp` |
 | API | `api`, `operations` |
 
 The [CLI reference](docs/cli.md) has every command and flag.
+
+## GitHub Action
+
+The Workbench is also a GitHub Action. Add this file to a hardware repository as
+`.github/workflows/hardware-checks.yml`, and each push and pull request checks every design file and
+every board against the factory profile:
+
+```yaml
+name: Hardware checks
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: T-R3x3r/summonmade-workbench@main
+        with:
+          path: .           # the folder with the design files
+          fail-on: fail     # warn fails the job on warnings too
+          kicad: auto       # installs KiCad for its design rule check when the folder has a .kicad_pcb
+```
+
+The action runs `summonmade check`, `summonmade board check` on each board and `summonmade kicad drc`
+on each KiCad board. The job summary lists every check, each problem shows as an annotation on the
+file, and the output `result` is `pass`, `warn`, `fail` or `skip`. [`examples/check`](examples/check)
+holds a folder that passes.
 
 ## The factory profile
 
@@ -176,14 +203,9 @@ The [CLI reference](docs/cli.md) has every command and flag.
 
 ```sh
 git clone https://github.com/T-R3x3r/summonmade-workbench.git
-cd summonmade-workbench
-npm ci
-npm test               # the tests of every package
-npm run build          # the CLI in packages/cli/dist
-npm run desktop        # the desktop app in development mode (needs Rust and the Tauri prerequisites)
 ```
 
-[AGENTS.md](AGENTS.md) has the layout, the commands and the rules, for people and coding agents. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change. [docs/architecture.md](docs/architecture.md) shows how the packages fit together.
+[AGENTS.md](AGENTS.md) has the commands to install, test and build, the layout and the rules, for people and coding agents. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change. [docs/architecture.md](docs/architecture.md) shows how the packages fit together.
 
 ## Security
 

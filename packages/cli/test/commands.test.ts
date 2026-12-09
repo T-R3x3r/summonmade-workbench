@@ -120,3 +120,31 @@ test("help lists the commands, and each command has help", async () => {
   const unknown = await run("frobnicate");
   assert.equal(unknown.code, 2);
 });
+
+test("kicad rules writes the factory limits for the board stackup next to the board, and keeps rules of others", async () => {
+  const board = join(home, "four.kicad_pcb");
+  writeFileSync(
+    board,
+    `(kicad_pcb (version 20240108) (generator "pcbnew")
+  (general (thickness 1.6))
+  (layers (0 "F.Cu" signal) (1 "In1.Cu" signal) (2 "In2.Cu" signal) (31 "B.Cu" signal) (44 "Edge.Cuts" user))
+  (setup (stackup (layer "F.Cu" (type "copper") (thickness 0.07)) (layer "B.Cu" (type "copper") (thickness 0.07)) (copper_finish "ENIG")))
+)`,
+  );
+  const result = await run("kicad", "rules", board, "--json");
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.json().context, { layers: 4, copperOz: 2, thicknessMm: 1.6, finish: "enig" });
+  const rules = readFileSync(join(home, "four.kicad_dru"), "utf8");
+  assert.match(rules, /4 copper layers, 2 oz copper, 1.6 mm board/);
+  assert.match(rules, /\(rule "summonmade pcb.track.spacing"\n {2}\(constraint clearance \(min 0.15mm\)\)\)/);
+  assert.equal((await run("kicad", "rules", board)).code, 0);
+
+  const own = join(home, "own.kicad_dru");
+  writeFileSync(own, "(version 1)\n(rule mine (constraint clearance (min 0.3mm)))\n");
+  const refused = await run("kicad", "rules", board, "--out", own);
+  assert.equal(refused.code, 1);
+  assert.match(refused.stderr, /did not write/);
+  assert.match(readFileSync(own, "utf8"), /rule mine/);
+  assert.equal((await run("kicad", "rules", board, "--out", own, "--force")).code, 0);
+  assert.match(readFileSync(own, "utf8"), /summonmade pcb.track.width/);
+});

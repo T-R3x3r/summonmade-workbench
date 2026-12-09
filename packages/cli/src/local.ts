@@ -3,13 +3,14 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { checkFile } from "@summonmade/workbench-core/checks";
+import { finishOfKicad, KICAD_RULES_MARK, kicadRules } from "@summonmade/workbench-core/checks/kicad-rules";
 import type { FileCheck } from "@summonmade/workbench-core/checks/types";
-import { PROCESSES, profile, profileLabel, type ProcessId, type Rule } from "@summonmade/workbench-core/profile";
+import { PROCESSES, profile, context as profileContext, profileLabel, type ProcessId, type Rule } from "@summonmade/workbench-core/profile";
 
 /**
  * The local tools of the Workbench, for the CLI and the MCP server: file checks against the standard
- * factory profile, the rules of the profile, board checks and board files, and KiCad ERC and DRC
- * through kicad-cli. Nothing here needs an account or the network.
+ * factory profile, the rules of the profile, board checks and board files, KiCad design rules from the
+ * profile, and KiCad ERC and DRC through kicad-cli. Nothing here needs an account or the network.
  */
 
 /** File types that the Workbench checks or opens. */
@@ -180,6 +181,27 @@ export async function exportBoard(path: string, outDir?: string) {
     files: [...result.files.map((f) => f.name), ...(gerbers.length ? [`${stem}-gerber.zip`] : [])],
     steps: result.steps,
   };
+}
+
+/**
+ * Writes a KiCad custom design rules file with the limits of the standard factory profile for a
+ * .kicad_pcb board: <board>.kicad_dru next to the board by default, which KiCad reads. A rules file
+ * that the Workbench did not write stays unless `force` is true.
+ */
+export async function writeKicadRules(board: string, out?: string, force = false) {
+  if (!/\.kicad_pcb$/i.test(board)) throw new Error(`${board} is not a KiCad board. Name a .kicad_pcb file.`);
+  if (!existsSync(board)) throw new Error(`${board} does not exist.`);
+  const { readKicadBoardFacts } = await import("@summonmade/pcb/kicad/footprints");
+  const facts = readKicadBoardFacts(readFileSync(board, "utf8"));
+  const known = { layers: facts.copperLayers, copperOz: facts.copperOz, thicknessMm: facts.thickness, finish: finishOfKicad(facts.finish) };
+  const used = profileContext("pcb", known);
+  const text = kicadRules(known);
+  const file = resolve(out ?? board.replace(/\.kicad_pcb$/i, ".kicad_dru"));
+  if (!force && existsSync(file) && !readFileSync(file, "utf8").includes(KICAD_RULES_MARK))
+    throw new Error(`${file} holds design rules that the Workbench did not write. Give --force to replace them, or --out for another file.`);
+  writeFileSync(file, text);
+  const context = { layers: used.layers, copperOz: used.copperOz, thicknessMm: used.thicknessMm, finish: used.finish };
+  return { file: file.replace(/\\/g, "/"), profile: profileLabel, context, rules: (text.match(/^\(rule /gm) ?? []).length };
 }
 
 /** kicad-cli: KICAD_CLI, else kicad-cli on the PATH, else the usual install folders. */

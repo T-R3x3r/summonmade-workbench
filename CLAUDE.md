@@ -26,7 +26,9 @@ Every file in this repository is public, and so is every commit message.
 5. **Tests guard behaviour.** A fix or a new check comes with a test that fails without the change.
    Change a test only when the behaviour it checks changes on purpose.
 6. **Comments describe the code as it is,** never the history of a change. Keep them few.
-7. **The docs come from the code.** After a change to a command or an MCP tool, run
+7. **Apache-2.0 compatible code only.** Code under a license that conflicts with Apache-2.0, such as
+   the AGPL, never comes into this repository, also not as a copied snippet.
+8. **The docs come from the code.** After a change to a command or an MCP tool, run
    `node scripts/docs.mjs` and commit the new `docs/cli.md` and `docs/mcp.md`.
 
 ## Layout

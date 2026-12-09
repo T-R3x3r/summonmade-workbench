@@ -5,7 +5,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { ApiError, Client } from "./client";
 import { writeConfig } from "./config";
 import { mediaType } from "./media";
-import { checkBoard, checkPaths, designFiles, exportBoard, kicadCheck, profileInfo, profileRules, ruleValue, ruleWhen } from "./local";
+import { checkBoard, checkPaths, designFiles, exportBoard, kicadCheck, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
 import { operations, type JsonSchema, type Operation } from "./spec";
 import { VERSION } from "./version";
 
@@ -36,7 +36,7 @@ Local tools (no account needed):
 - check_files checks STL, 3MF, STEP, DXF, Gerber zip, BOM and placement CSV and PDF files against the standard factory profile, the same checks that an upload gets.
 - profile_rules shows the manufacturing rules (minimum track width, maximum part size and more).
 - check_board_file and export_board_file work on a board file on this computer (KiCad .kicad_pcb, .board.json or Circuit JSON): rule checks, then Gerber, drill, BOM and placement files.
-- kicad_erc and kicad_drc run the checks of KiCad when KiCad 8 or newer is installed.
+- kicad_rules writes the limits of the factory profile as KiCad design rules next to a board; kicad_erc and kicad_drc run the checks of KiCad when KiCad 8 or newer is installed.
 
 Platform tools call the summonmade.com API as the signed-in account. The usual way to order: create_order, upload_file for each file (a local path), submit_order, get_order until the status is quoted, show the person quote.review and the total, and call pay_order with that total only after the person says yes. pay_order gives a payment page for the person. Never promise a price or a date before get_order shows the quote.`;
 
@@ -181,6 +181,22 @@ export const localTools: LocalTool[] = [
     description: "Runs the electrical rule check of KiCad on a schematic (.kicad_sch). Needs KiCad 8 or newer.",
     input: { type: "object", properties: { file: path("The .kicad_sch file.") }, required: ["file"] },
     run: ({ file }) => kicadCheck("erc", file),
+  },
+  {
+    name: "kicad_rules",
+    title: "KiCad design rules from the factory profile",
+    description:
+      "Writes a KiCad custom design rules file (.kicad_dru) with the limits of the standard factory profile for the copper layers, copper and thickness of a .kicad_pcb board, next to the board by default. The design rule check of KiCad (kicad_drc) then tests the factory limits. A rules file that the Workbench did not write stays unless force is true.",
+    input: {
+      type: "object",
+      properties: {
+        file: path("The .kicad_pcb file."),
+        out: path("The rules file; <board>.kicad_dru next to the board without it."),
+        force: { type: "boolean", description: "Replace a rules file that the Workbench did not write." },
+      },
+      required: ["file"],
+    },
+    run: ({ file, out, force }) => writeKicadRules(file, out, force === true),
   },
   {
     name: "kicad_drc",

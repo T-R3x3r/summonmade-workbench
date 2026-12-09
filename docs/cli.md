@@ -779,6 +779,19 @@ Run the design rule check of KiCad on a board, with zone refill and schematic pa
 summonmade kicad drc <file.kicad_pcb>
 ```
 
+### summonmade kicad rules
+
+Write a KiCad custom design rules file (.kicad_dru) with the limits of the standard factory profile for the copper layers, copper and thickness of a board. The design rule check of KiCad then tests the factory limits.
+
+```sh
+summonmade kicad rules <file.kicad_pcb>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--out <file>` | The rules file; <board>.kicad_dru next to the board by default, which KiCad reads. |
+| `--force` | Replace a rules file that the Workbench did not write. |
+
 ## Agents
 
 ### summonmade mcp

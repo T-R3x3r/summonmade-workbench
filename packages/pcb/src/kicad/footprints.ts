@@ -56,6 +56,10 @@ export interface KicadZone {
 
 export interface KicadBoardFacts {
   thickness: number;
+  /** The copper layers in the layer list of the board. */
+  copperLayers: number;
+  /** The outer copper of the stackup in oz, to the nearest half ounce. */
+  copperOz?: number;
   maskColor?: string;
   silkColor?: string;
   finish?: string;
@@ -84,13 +88,20 @@ export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}
   const general = child(root, "general");
   const setup = child(root, "setup");
   const stackup = child(setup ?? [], "stackup");
-  const facts: KicadBoardFacts = { thickness: numbers(child(general ?? [], "thickness"))[0] ?? 1.6, footprints: [], zones: [] };
+  const layerList = (child(root, "layers") ?? []).slice(1);
+  const copperLayers = layerList.filter((l) => Array.isArray(l) && typeof l[1] === "string" && l[1].endsWith(".Cu")).length;
+  const facts: KicadBoardFacts = { thickness: numbers(child(general ?? [], "thickness"))[0] ?? 1.6, copperLayers: copperLayers || 2, footprints: [], zones: [] };
+  const outerCopper: number[] = [];
   for (const layer of children(stackup ?? [], "layer")) {
     const name = layer[1];
     const color = child(layer, "color")?.[1];
     if (name === "F.Mask" && typeof color === "string") facts.maskColor = color;
     if (name === "F.SilkS" && typeof color === "string") facts.silkColor = color;
+    const copperMm = numbers(child(layer, "thickness"))[0];
+    if ((name === "F.Cu" || name === "B.Cu") && copperMm) outerCopper.push(copperMm);
   }
+  // 1 oz of copper is 0.035 mm thick.
+  if (outerCopper.length) facts.copperOz = Math.round((Math.max(...outerCopper) / 0.035) * 2) / 2;
   const finish = child(stackup ?? [], "copper_finish")?.[1];
   if (typeof finish === "string") facts.finish = finish;
 

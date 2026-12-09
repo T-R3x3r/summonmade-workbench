@@ -7,7 +7,7 @@ import { browserLogin, openBrowser, revokeTokens } from "./auth";
 import { Client } from "./client";
 import { apiUrl, configPath, keyHint, readConfig, writeConfig } from "./config";
 import { mediaType } from "./media";
-import { checkBoard, checkPaths, type DesignFile, designFiles, exportBoard, kicadCheck, profileInfo, profileRules, ruleValue, ruleWhen } from "./local";
+import { checkBoard, checkPaths, type DesignFile, designFiles, exportBoard, kicadCheck, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
 import { bold, dim, fields, green, money, red, status, table, yellow } from "./output";
 import { operation, operations } from "./spec";
 import * as views from "./views";
@@ -580,6 +580,28 @@ for (const kind of ["erc", "drc"] as const)
       return report.passed ? 0 : 1;
     },
   });
+
+add({
+  words: ["kicad", "rules"],
+  group: "Local",
+  summary: "Write a KiCad custom design rules file (.kicad_dru) with the limits of the standard factory profile for the copper layers, copper and thickness of a board. The design rule check of KiCad then tests the factory limits.",
+  usage: "<file.kicad_pcb>",
+  flags: [
+    ["--out <file>", "The rules file; <board>.kicad_dru next to the board by default, which KiCad reads."],
+    ["--force", "Replace a rules file that the Workbench did not write."],
+  ],
+  async run(ctx) {
+    const [file] = ctx.values;
+    if (!file) throw new UsageError("Name the board: summonmade kicad rules board.kicad_pcb.");
+    const result = await writeKicadRules(file, flag(ctx.args, "out"), bool(ctx.args, "force"));
+    ctx.result(result, (r: typeof result) =>
+      [
+        `${green("Wrote")} ${r.rules} rules of the factory profile ${r.profile} to ${r.file}`,
+        dim(`For ${r.context.layers} copper layers, ${r.context.copperOz} oz copper, ${r.context.thicknessMm} mm board. Run summonmade kicad drc, or Inspect > Design Rules Checker in KiCad.`),
+      ].join("\n"),
+    );
+  },
+});
 
 add({
   words: ["mcp"],
