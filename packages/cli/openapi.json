@@ -5479,13 +5479,13 @@
           "pcb": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 20971520,
+            "maxLength": 6291456,
             "description": "The text of the .kicad_pcb file."
           },
           "sch": {
             "description": "The text of the .kicad_sch file, for the nets and the part values.",
             "type": "string",
-            "maxLength": 20971520
+            "maxLength": 6291456
           },
           "pro": {
             "description": "The text of the .kicad_pro file.",
