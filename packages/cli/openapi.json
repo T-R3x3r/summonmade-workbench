@@ -95,7 +95,7 @@
       "post": {
         "operationId": "claimAccount",
         "summary": "Email a person to claim this agent's account: a code, or a link to approve when the address has an account.",
-        "description": "A new address gets a six-digit code for the agent, valid for 10 minutes. An address that has a Summonmade account gets a link instead: the person approves the agent there, signed in, within 24 hours, and no code is needed. A new claim ends the code or link of an earlier one. One address gets at most 3 claim emails per hour, and one agent account starts at most 5 claims per hour. After a link, call getAccount until the status is claimed: the key then acts for the person's account.",
+        "description": "A new address gets a six-digit code for the agent, valid for 10 minutes. An address that has a Summonmade account gets a link instead: the person approves the agent there, signed in, within 24 hours, and no code is needed. A new claim ends the code or link of an earlier one. One address gets at most 3 claim emails per hour, and one agent account starts at most 5 claims per hour. After a link, call getAccount until the status is claimed: the key then acts for the person's account. When a claim finishes, one key of the agent account keeps working: the key that started the claim for a link, the key that sends the code for a code. The other keys and every webhook of the agent account are deleted.",
         "tags": [
           "agents"
         ],

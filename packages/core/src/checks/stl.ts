@@ -26,16 +26,23 @@ export function checkStl(bytes: Uint8Array): FileCheck {
   } else if (head.startsWith("solid")) {
     format = "ASCII STL";
     const text = new TextDecoder().decode(bytes);
-    const values: number[] = [];
+    // The coordinates go into a typed array that doubles when it is full: 4 bytes for each number.
+    let values = new Float32Array(1024);
+    let count = 0;
     for (const match of text.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi)) {
-      for (const v of [match[1], match[2], match[3]]) {
-        const n = Math.fround(Number(v));
-        values.push(n === 0 ? 0 : n);
+      if (count + 3 > values.length) {
+        const next = new Float32Array(values.length * 2);
+        next.set(values);
+        values = next;
+      }
+      for (let k = 1; k <= 3; k++) {
+        const n = Math.fround(Number(match[k]));
+        values[count++] = n === 0 ? 0 : n;
       }
     }
-    if (values.length % 9)
+    if (count % 9)
       return fail(format, "The file has an incomplete triangle: every facet needs three vertex lines. Export the part again.");
-    soup = Float32Array.from(values);
+    soup = values.subarray(0, count);
   } else {
     return fail(
       "Unknown",

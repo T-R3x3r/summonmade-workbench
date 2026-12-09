@@ -7,37 +7,87 @@ import type { FileCheck } from "./types";
  * X and Y positions; a BOM has designators and a value, footprint or part number.
  */
 
-/** Splits CSV text into rows of fields, with quoted fields and doubled quotes. */
+/** The most rows that a BOM or placement file can have. */
+export const maxCsvRows = 100_000;
+
+/** The most fields that a BOM or placement file can have, in all rows together. */
+export const maxCsvFields = 1_000_000;
+
+/** The largest BOM or placement file; a file with 100,000 parts is less than 16 MB. */
+export const maxCsvBytes = 16 * 1024 * 1024;
+
+export class CsvError extends Error {}
+
+/**
+ * Splits CSV text into rows of fields, with quoted fields and doubled quotes. A field is cut out of the text in
+ * pieces at its quotes, never built one character at a time, so the time and the memory grow with the length of
+ * the text. More than `maxCsvRows` rows or `maxCsvFields` fields give a CsvError.
+ */
 export function parseCsv(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
-  let field = "";
+  let fields = 0;
+  // The pieces of the current field, the start of its current run of plain characters, and whether it is only spaces so far.
+  let pieces: string[] = [];
+  let run = 0;
+  let blank = true;
   let quoted = false;
+  const delimiterCode = delimiter.charCodeAt(0);
+  const flush = (end: number) => {
+    if (end <= run) return;
+    const piece = text.slice(run, end);
+    if (blank && /\S/.test(piece)) blank = false;
+    pieces.push(piece);
+  };
+  const endField = () => {
+    if (++fields > maxCsvFields)
+      throw new CsvError(`The file has more than ${maxCsvFields.toLocaleString("en")} fields. A BOM or placement file has one row for each part; upload only that table.`);
+    row.push((pieces.length === 1 ? pieces[0] : pieces.join("")).trim());
+    pieces = [];
+    blank = true;
+  };
+  const endRow = () => {
+    if (row.some((f) => f !== "")) {
+      if (rows.length >= maxCsvRows)
+        throw new CsvError(`The file has more than ${maxCsvRows.toLocaleString("en")} rows. A BOM or placement file has one row for each part; upload only that table.`);
+      rows.push(row);
+    }
+    row = [];
+  };
   for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+    const c = text.charCodeAt(i);
     if (quoted) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else quoted = false;
-      } else field += c;
-    } else if (c === '"' && field.trim() === "") {
-      field = "";
-      quoted = true;
-    } else if (c === delimiter) {
-      row.push(field.trim());
-      field = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field.trim());
-      if (row.some((f) => f !== "")) rows.push(row);
-      row = [];
-      field = "";
-    } else field += c;
+      if (c !== 34) continue;
+      flush(i);
+      if (text.charCodeAt(i + 1) === 34) {
+        pieces.push('"');
+        blank = false;
+        i++;
+      } else quoted = false;
+      run = i + 1;
+    } else if (c === 34) {
+      flush(i);
+      if (blank) {
+        // A quote at the start of a field opens a quoted field; the spaces before it are dropped.
+        pieces = [];
+        quoted = true;
+        run = i + 1;
+      } else run = i;
+    } else if (c === delimiterCode) {
+      flush(i);
+      endField();
+      run = i + 1;
+    } else if (c === 10 || c === 13) {
+      flush(i);
+      if (c === 13 && text.charCodeAt(i + 1) === 10) i++;
+      endField();
+      endRow();
+      run = i + 1;
+    }
   }
-  row.push(field.trim());
-  if (row.some((f) => f !== "")) rows.push(row);
+  flush(text.length);
+  endField();
+  endRow();
   return rows;
 }
 
@@ -65,9 +115,11 @@ const namedPartColumn = /^[a-z0-9]+(part|partnumber|partno)$/;
 
 function columnsOf(header: string[]) {
   const found: Partial<Record<Column, number>> = {};
+  // A column name is short; a longer field is no column name and is not normalized.
+  const normalized = header.map((h) => (h.length <= 256 ? normalize(h) : ""));
   for (const [column, names] of Object.entries(aliases) as [Column, readonly string[]][]) {
-    const matches = (h: string) => (names as readonly string[]).includes(normalize(h)) || (column === "partNumber" && namedPartColumn.test(normalize(h)));
-    const index = header.findIndex(matches);
+    const matches = (h: string) => h !== "" && ((names as readonly string[]).includes(h) || (column === "partNumber" && namedPartColumn.test(h)));
+    const index = normalized.findIndex(matches);
     if (index >= 0) found[column] = index;
   }
   return found;
@@ -82,25 +134,46 @@ function millimetres(value: string) {
   return unit === "mil" ? n * 0.0254 : unit === "in" ? n * 25.4 : n;
 }
 
-/** The designators in one BOM cell, such as "R1, R2, R5-R7". */
-function designators(cell: string) {
-  const out: string[] = [];
-  for (const part of cell.split(/[\s,;]+/).filter(Boolean)) {
-    const range = /^([A-Za-z_]+)(\d+)-\1?(\d+)$/.exec(part);
-    if (range && Number(range[3]) >= Number(range[2]) && Number(range[3]) - Number(range[2]) < 1000) {
-      for (let i = Number(range[2]); i <= Number(range[3]); i++) out.push(`${range[1]}${i}`);
-    } else out.push(part);
+/** The count of the designators in one BOM cell, such as "R1, R2, R5-R7" (5). A range counts each designator in it. */
+function designatorCount(cell: string) {
+  let count = 0;
+  for (const part of cell.matchAll(/[^\s,;]+/g)) {
+    const range = /^([A-Za-z_]+)(\d+)-\1?(\d+)$/.exec(part[0]);
+    if (range && Number(range[3]) >= Number(range[2]) && Number(range[3]) - Number(range[2]) < 1000) count += Number(range[3]) - Number(range[2]) + 1;
+    else count++;
   }
-  return out;
+  return count;
 }
 
 export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
-  const text = new TextDecoder().decode(bytes).replace(/^﻿/, "");
-  const firstLines = text.split(/\r?\n/, 12).join("\n");
-  const delimiter = [",", ";", "\t"].sort((a, b) => firstLines.split(b).length - firstLines.split(a).length)[0];
-  const rows = parseCsv(text, delimiter);
   const lower = name.toLowerCase();
   const hint = /bom|bill/.test(lower) ? "bom" : /cpl|pos|place|centroid|pick|xy/.test(lower) ? "placement" : null;
+  const refuse = (problem: string): FileCheck => ({
+    ok: false,
+    kind: hint ?? "bom",
+    format: "CSV",
+    summary: "The file could not be read as a BOM or placement file.",
+    problems: [problem],
+    warnings: [],
+  });
+  if (bytes.length > maxCsvBytes)
+    return refuse(`The file is larger than ${maxCsvBytes / 1024 / 1024} MB. A BOM or placement file has one row for each part; upload only that table.`);
+  const text = new TextDecoder().decode(bytes).replace(/^﻿/, "");
+  // The delimiter is the one that the first lines use most; the first 64 KB hold the first lines of a real file.
+  const firstLines = text.slice(0, 64 * 1024).split(/\r?\n/, 12).join("\n");
+  const uses = (delimiter: string) => {
+    let found = 0;
+    for (let at = firstLines.indexOf(delimiter); at >= 0; at = firstLines.indexOf(delimiter, at + 1)) found++;
+    return found;
+  };
+  const delimiter = [",", ";", "\t"].sort((a, b) => uses(b) - uses(a))[0];
+  let rows: string[][];
+  try {
+    rows = parseCsv(text, delimiter);
+  } catch (error) {
+    if (!(error instanceof CsvError)) throw error;
+    return refuse(error.message);
+  }
   // Some exports start with lines about the project; the header is the first row with known columns.
   let headerAt = -1;
   let columns: Partial<Record<Column, number>> = {};
@@ -165,9 +238,9 @@ export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
   let withoutNumber = 0;
   let empty = 0;
   for (const row of data) {
-    const refs = designators(cell(row, "designator"));
-    const count = refs.length || Number(cell(row, "quantity")) || 0;
-    if (!refs.length) empty++;
+    const refs = designatorCount(cell(row, "designator"));
+    const count = refs || Number(cell(row, "quantity")) || 0;
+    if (!refs) empty++;
     components += count;
     if (columns.partNumber !== undefined && !cell(row, "partNumber")) withoutNumber++;
     const price = Number(cell(row, "price").replace(/[$\s]/g, "").replace(",", "."));

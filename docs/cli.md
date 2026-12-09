@@ -78,7 +78,7 @@ API: `agentSignUp`.
 
 ### summonmade claim
 
-Email a person the code that gives them this agent's account.
+Email a person to claim this agent's account: a code, or a link to approve when the address has an account.
 
 ```sh
 summonmade claim <email>
@@ -92,7 +92,7 @@ API: `claimAccount`.
 
 ### summonmade claim verify
 
-Send the code from the person's email. Then the account belongs to that person.
+Send the six-digit code from the person's email. Then the account belongs to that person.
 
 ```sh
 summonmade claim verify <code>

@@ -1,8 +1,8 @@
 import type { FileCheck } from "./types";
-import { boardRules } from "./board-rules";
+import { boardRules, commandBudget, GerberError, hasOperation, measureDrill, measureLayer } from "./board-rules";
 import { formatSize, round } from "./mesh";
 import { profileLabel } from "./profile";
-import { baseName, ZipError, zipEntries, zipRead, type ZipEntry } from "./zip";
+import { baseName, unpackBudget, ZipError, zipEntries, zipRead, zipReadStart, type ZipEntry } from "./zip";
 
 /**
  * A zip of Gerber and drill files for one circuit board. The layers come from the file names that
@@ -77,6 +77,12 @@ interface Extents {
   draws: number;
 }
 
+/** The most data blocks with an operation that the board outline layer can have; real outlines have a few thousand. */
+export const maxOutlineBlocks = 200_000;
+
+/** The most bytes that one Gerber or drill file can have when unpacked. */
+const maxLayerBytes = 16 * 1024 * 1024;
+
 /** The extents of every feature in a Gerber file, in the file's unit. */
 export function gerberExtents(text: string): Extents {
   const format = /%FS([LTD]?)([AI])X(\d)(\d)Y(\d)(\d)\*%/.exec(text);
@@ -107,8 +113,16 @@ export function gerberExtents(text: string): Extents {
   let draws = 0;
   // Extended commands sit between percent signs; the rest are data blocks that end in an asterisk.
   const data = text.replace(/%[^%]*%/g, "");
-  for (const raw of data.split("*")) {
-    const block = raw.replace(/\s+/g, "");
+  let blocks = 0;
+  for (let from = 0; from <= data.length; ) {
+    let end = data.indexOf("*", from);
+    if (end < 0) end = data.length;
+    const start = from;
+    from = end + 1;
+    if (!hasOperation(data, start, end)) continue;
+    if (++blocks > maxOutlineBlocks)
+      throw new GerberError(`The board outline layer has more than ${maxOutlineBlocks.toLocaleString("en")} commands. Export the board edge alone on the outline layer.`);
+    const block = data.slice(start, end).replace(/\s+/g, "");
     // Comments (G04) can hold any letters and digits; they are no geometry.
     if (!block || block.startsWith("G04")) continue;
     if (/G0?1(?!\d)/.test(block)) mode = "line";
@@ -173,17 +187,30 @@ function arcExtents(
 /** The layer that the name of a file in a Gerber zip tells, or null when the name does not tell. */
 export function classify(name: string): Layer | null {
   const lower = baseName(name).toLowerCase();
+  // Design programs write short names; a longer name is no layer name, and the rules stay fast.
+  if (lower.length > 255) return null;
   for (const [rule, layer] of nameRules) if (rule.test(lower)) return layer;
   return null;
 }
 
 export async function checkGerberZip(bytes: Uint8Array): Promise<FileCheck> {
+  try {
+    return await readGerberZip(bytes);
+  } catch (error) {
+    if (error instanceof ZipError || error instanceof GerberError) return fail(error.message);
+    throw error;
+  }
+}
+
+async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
   let entries: ZipEntry[];
   try {
     entries = zipEntries(bytes);
   } catch (error) {
     return fail(error instanceof ZipError ? error.message : "The file is not a zip archive.");
   }
+  // All reads of the zip share one budget of unpacked bytes, and each file is read on its own.
+  const budget = unpackBudget();
   const decoder = new TextDecoder();
   const found = new Map<ZipEntry, Layer>();
   const unknown: string[] = [];
@@ -192,7 +219,7 @@ export async function checkGerberZip(bytes: Uint8Array): Promise<FileCheck> {
     let layer = classify(entry.name);
     // Gerber X2 files say what they are; read the start of the files that the name does not explain.
     if (!layer && /\.(gbr|ger|gbx|art|pho)$/i.test(entry.name)) {
-      const head = decoder.decode((await zipRead(bytes, entry, 16 * 1024 * 1024)).subarray(0, 4096));
+      const head = decoder.decode(await zipReadStart(bytes, entry, 4096, budget));
       layer = fileFunction(head);
     }
     if (layer) found.set(entry, layer);
@@ -225,7 +252,7 @@ export async function checkGerberZip(bytes: Uint8Array): Promise<FileCheck> {
   if (!outline)
     problems.push("The zip has no board outline layer (Edge_Cuts, .GKO or .GM1). Export the outline with the other layers; it sets the shape and the size of the board.");
   else {
-    const extents = gerberExtents(decoder.decode(await zipRead(bytes, outline, 16 * 1024 * 1024)));
+    const extents = gerberExtents(decoder.decode(await zipRead(bytes, outline, maxLayerBytes, budget)));
     if (!extents.draws) problems.push(`The board outline layer (${baseName(outline.name)}) is empty. Draw the board edge, then export it again.`);
     else {
       if (!extents.units) warnings.push("The outline does not declare its unit. Summonmade reads it in millimetres.");
@@ -235,15 +262,21 @@ export async function checkGerberZip(bytes: Uint8Array): Promise<FileCheck> {
     }
   }
   // The factory rules: board size and layers, drill sizes, and the thinnest copper and silkscreen lines.
-  const read = async (entry: ZipEntry) => ({ name: baseName(entry.name), text: decoder.decode(await zipRead(bytes, entry, 16 * 1024 * 1024)) });
+  // Each file is unpacked, measured and let go before the next one, so only one file is in memory at a time.
   const entriesOf = (wanted: Layer[]) => [...found.entries()].filter(([, l]) => wanted.includes(l)).map(([entry]) => entry);
+  const measured = async <T>(wanted: Layer[], measure: (name: string, text: string) => T) => {
+    const out: T[] = [];
+    for (const entry of entriesOf(wanted)) out.push(measure(baseName(entry.name), decoder.decode(await zipRead(bytes, entry, maxLayerBytes, budget))));
+    return out;
+  };
+  const commands = commandBudget();
   const ruled = boardRules({
     copperLayers,
     sizeMm,
-    drills: await Promise.all(entriesOf(["drill"]).map(read)),
+    drills: await measured(["drill"], measureDrill),
     layers: [
-      ...(await Promise.all(entriesOf(["top-copper", "bottom-copper", "inner-copper"]).map(read))).map((f) => ({ ...f, layer: "copper" as const })),
-      ...(await Promise.all(entriesOf(["top-silk", "bottom-silk"]).map(read))).map((f) => ({ ...f, layer: "silk" as const })),
+      ...(await measured(["top-copper", "bottom-copper", "inner-copper"], (name, text) => measureLayer("copper", name, text, commands))),
+      ...(await measured(["top-silk", "bottom-silk"], (name, text) => measureLayer("silk", name, text, commands))),
     ],
   });
   problems.push(...ruled.problems);

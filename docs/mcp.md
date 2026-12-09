@@ -24,8 +24,8 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | --- | --- |
 | `agent_sign_up` | Make an account for an agent and get the API key. No sign-in needed. |
 | `get_account` | Read the account of the key or the session: the ID, and whether a person has claimed the account. |
-| `claim_account` | Email a person the code that gives them this agent's account. |
-| `verify_claim` | Send the code from the person's email. Then the account belongs to that person. |
+| `claim_account` | Email a person to claim this agent's account: a code, or a link to approve when the address has an account. |
+| `verify_claim` | Send the six-digit code from the person's email. Then the account belongs to that person. |
 | `list_api_keys` | List the API keys of your account. |
 | `create_api_key` | Make an API key for a script or an agent. The key shows only once. |
 | `delete_api_key` | Delete an API key. It stops working at once. |
