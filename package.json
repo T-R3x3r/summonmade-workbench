@@ -18,13 +18,13 @@
     "desktop": "npm run tauri --workspace summonmade-desktop -- dev"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
-    "@types/node": "^22.18.0",
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.187.0",
     "esbuild": "^0.28.2",
-    "typescript": "~5.9.3",
+    "typescript": "~7.0.2",
     "zod3": "npm:zod@^3.25.76"
   },
   "engines": {
