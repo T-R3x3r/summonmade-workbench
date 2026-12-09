@@ -1,6 +1,6 @@
 {
   "name": "summonmade",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Order custom PCBs, PCB assembly, 3D prints, CNC and sheet-metal parts from the terminal, check design files against the factory rules, and give AI agents a local MCP server.",
   "keywords": [
     "pcb",
@@ -45,7 +45,7 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/server": "^2.4.0",
-    "@summonmade/pcb": "0.1.4",
-    "@summonmade/workbench-core": "0.1.4"
+    "@summonmade/pcb": "0.1.5",
+    "@summonmade/workbench-core": "0.1.5"
   }
 }

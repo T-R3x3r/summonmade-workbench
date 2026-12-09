@@ -185,6 +185,7 @@ export function account(data: Json) {
     ["Account", data.id],
     ["Email", data.email],
     ["Status", data.status],
+    ["Order emails", data.orderEmails === false ? "off" : "on"],
   ]);
 }
 

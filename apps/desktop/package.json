@@ -1,7 +1,7 @@
 {
   "name": "summonmade-desktop",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "The Summonmade Workbench as a desktop app: open a folder of design files, check every file against the standard factory profile, and edit and export circuit boards.",
   "license": "Apache-2.0",
   "type": "module",
@@ -11,8 +11,8 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@summonmade/pcb": "0.1.4",
-    "@summonmade/workbench-core": "0.1.4",
+    "@summonmade/pcb": "0.1.5",
+    "@summonmade/workbench-core": "0.1.5",
     "@tauri-apps/api": "2.12.5",
     "@tauri-apps/plugin-opener": "2.7.3",
     "react": "^19.2.0",

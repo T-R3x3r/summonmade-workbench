@@ -4,8 +4,24 @@ Every release of the Summonmade Workbench. The versions follow [Semantic Version
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-09
+
+### Added
+
+- `summonmade kicad rules <file.kicad_pcb>` and the MCP tool `kicad_rules` write a KiCad custom design rules file (`.kicad_dru`) with the limits of the factory profile for the copper layers, the copper weight, the thickness and the finish of the board. The design rule check of KiCad then tests the factory limits.
+- `action.yml`: the Workbench as a GitHub Action. The action runs `summonmade check` on a folder, `summonmade board check` on each board and, with KiCad, `summonmade kicad drc` on each KiCad board, and writes a job summary and an annotation for each problem.
+- `summonmade account update --order-emails false` turns off the emails about orders, and `summonmade account` shows the setting.
+- The desktop app shows STL and 3MF files in 3D, opens assembly guides (`.md`) and has a page with the checks of every file.
+
+### Changed
+
+- After `summonmade login`, the browser shows the result of the sign-in on a page of summonmade.com.
+- The file checks and the KiCad reader stay inside fixed limits, so that a hostile file cannot fill the memory or use up the time. For example: at most 2,000 entries and 64 MB unpacked in one zip, at most 100,000 rows in a CSV file, and at most 1,000,000 lists and values in a KiCad text.
+
 ### Fixed
 
+- `summonmade kicad drc` works with KiCad 9: the CLI adds `--refill-zones` only when kicad-cli has the option.
+- File paths in the table of checks wrap on a narrow screen.
 - The BOM of a KiCad board (`summonmade board export`, the desktop app and the editor) has the footprint name of each part, such as `C_0402_1005Metric`, and the manufacturer part number from the footprint or the schematic symbol (`MPN`, `Manufacturer_Part_Number`, `Part Number` and the other usual field names), also when only the library symbol of the schematic has the field.
 - A part that KiCad excludes from the bill of materials stays out of the BOM and out of the pick-and-place list. The factory refuses a pick-and-place list with a designator that the BOM does not have.
 - The check of a BOM fails for a file that names more than 100,000 components, and a column such as `MPN` comes before a part number column with a shop name in front.
@@ -64,6 +80,9 @@ The first public release.
 - `@summonmade/workbench-core`: the file checks and the standard factory profile with 211 rules.
 - `@summonmade/pcb`: the PCB editor, the board checks, KiCad import and the export of Gerber, drill, BOM, pick-and-place and KiCad files.
 
+[0.1.5]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.5
+[0.1.4]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.4
+[0.1.3]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.3
 [0.1.2]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.2
 [0.1.1]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.1
 [0.1.0]: https://github.com/T-R3x3r/summonmade-workbench/releases/tag/v0.1.0

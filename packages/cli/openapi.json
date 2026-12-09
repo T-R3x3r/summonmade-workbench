@@ -89,6 +89,47 @@
             }
           }
         }
+      },
+      "put": {
+        "operationId": "updateAccount",
+        "summary": "Turn the order emails of the account on or off.",
+        "description": "With orderEmails false, the account gets no email about its orders: no quote, payment, shipping or question emails. The order page, the API and webhooks still show every step. Sign-in codes still arrive.",
+        "tags": [
+          "account"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/agents/claim": {
@@ -2574,11 +2615,28 @@
           "email": {
             "description": "The person's address, once a claim has started.",
             "type": "string"
+          },
+          "orderEmails": {
+            "type": "boolean",
+            "description": "True: the account's address gets an email at each step of an order. False: no order emails; sign-in codes still arrive."
           }
         },
         "required": [
           "id",
-          "status"
+          "status",
+          "orderEmails"
+        ]
+      },
+      "AccountChange": {
+        "type": "object",
+        "properties": {
+          "orderEmails": {
+            "type": "boolean",
+            "description": "True: the account's address gets an email at each step of an order. False: no order emails; sign-in codes still arrive."
+          }
+        },
+        "required": [
+          "orderEmails"
         ]
       },
       "SignedUp": {

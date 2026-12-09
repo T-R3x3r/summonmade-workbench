@@ -114,6 +114,21 @@ summonmade account
 
 API: `getAccount`.
 
+### summonmade account update
+
+Turn the order emails of the account on or off.
+
+```sh
+summonmade account update
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--order-emails <boolean>` | Required. True: the account's address gets an email at each step of an order. False: no order emails; sign-in codes still arrive. |
+| `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
+
+API: `updateAccount`.
+
 ## Orders
 
 ### summonmade catalog

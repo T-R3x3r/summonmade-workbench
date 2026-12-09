@@ -204,6 +204,7 @@ add({
 apiCommand(["claim"], "Sign-in", "claimAccount", ["humanEmail:email"], views.account);
 apiCommand(["claim", "verify"], "Sign-in", "verifyClaim", ["code"], views.account);
 apiCommand(["account"], "Sign-in", "getAccount", [], views.account);
+apiCommand(["account", "update"], "Sign-in", "updateAccount", [], views.account);
 
 // ---------------------------------------------------------------------------------------------- keys and webhooks
 
