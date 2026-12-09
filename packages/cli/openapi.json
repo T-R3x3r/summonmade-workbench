@@ -20,7 +20,7 @@
       "post": {
         "operationId": "agentSignUp",
         "summary": "Make an account for an agent and get the API key. No sign-in needed.",
-        "description": "The account can design, check parts and get quotes at once. Only a person pays, so an order needs a claimed account. With humanEmail, Summonmade emails that person a code to claim it.",
+        "description": "The account can design, check parts and get quotes at once. Only a person pays, so an order needs a claimed account. With humanEmail, Summonmade emails that person to claim it. A new address gets a six-digit code for the agent, valid for 10 minutes. An address that has a Summonmade account gets a link instead: the person approves the agent there, signed in, within 24 hours, and no code is needed.",
         "tags": [
           "agents"
         ],
@@ -94,8 +94,8 @@
     "/api/v1/agents/claim": {
       "post": {
         "operationId": "claimAccount",
-        "summary": "Email a person the code that gives them this agent's account.",
-        "description": "The code works for 10 minutes. A new claim replaces the code of an earlier one.",
+        "summary": "Email a person to claim this agent's account: a code, or a link to approve when the address has an account.",
+        "description": "A new address gets a six-digit code for the agent, valid for 10 minutes. An address that has a Summonmade account gets a link instead: the person approves the agent there, signed in, within 24 hours, and no code is needed. A new claim ends the code or link of an earlier one. One address gets at most 3 claim emails per hour, and one agent account starts at most 5 claims per hour. After a link, call getAccount until the status is claimed: the key then acts for the person's account.",
         "tags": [
           "agents"
         ],
@@ -137,8 +137,8 @@
     "/api/v1/agents/claim/verify": {
       "post": {
         "operationId": "verifyClaim",
-        "summary": "Send the code from the person's email. Then the account belongs to that person.",
-        "description": "If the address already has an account, the agent's orders, designs, keys and webhooks move into it, and the key acts for that account.",
+        "summary": "Send the six-digit code from the person's email. Then the account belongs to that person.",
+        "description": "Only for a code. A claim allows 5 checks, and one address allows 10 wrong codes per day over all claims. When the person got a link instead of a code, the person approves in the account, and this call is not needed.",
         "tags": [
           "agents"
         ],
@@ -1698,7 +1698,7 @@
       "post": {
         "operationId": "orderDesign",
         "summary": "Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one parcel.",
-        "description": "Each order has the part's process, material, finish and quantity (times the number of products), the part's STL file, and for a sheet-metal part made with sheet() the DXF of its flat blank. A circuit board made with setBoard gets its Gerber and drill files in a zip, and for assembly its BOM and pick-and-place list; the order notes carry the board options. The quote engine runs at once; get_order shows each price. A failed check blocks the order.",
+        "description": "Each order has the part's process, material, finish and quantity (times the number of products), the part's STL file, and for a sheet-metal part made with sheet() the DXF of its flat pattern with the holes and cut-outs. A circuit board made with setBoard gets its Gerber and drill files in a zip, and for assembly its BOM and pick-and-place list; the order notes carry the board options. The quote engine runs at once; get_order shows each price. A failed check blocks the order.",
         "tags": [
           "designs"
         ],
@@ -5658,7 +5658,7 @@
                 ]
               },
               "width": {
-                "description": "The trace width in millimeters. Without it, the width that the autorouter uses.",
+                "description": "The trace width in millimeters. Without it, the width that the autorouter gives the net: wider for power and ground nets.",
                 "type": "number",
                 "minimum": 0.05,
                 "maximum": 5
