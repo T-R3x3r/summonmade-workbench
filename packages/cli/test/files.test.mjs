@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, readdirSync, readFileSync, symlinkSync, truncateSync } from "node:fs";
+import { copyFileSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fixtures, workspace } from "./helpers.mjs";
@@ -73,4 +73,35 @@ test("The CLI ships every rule from the standard profile with a dated source", a
   assert.equal(profile.version, standard.version);
   assert.deepEqual(rules, standard.rules);
   for (const rule of rules) assert.match(standard.sources[rule.source].read, /^\d{4}-\d{2}-\d{2}$/, rule.id);
+});
+
+test("DWG recognition checks the header and the 20 MB drawing limit", async t => {
+  const { home, run } = workspace(t);
+  const file = join(home, "panel.dwg");
+  writeFileSync(file, Buffer.alloc(128));
+  assert.deepEqual((await run("check", file, "--json")).json()[0].check.problems, ["The file has no supported DWG header. Export the drawing again as DWG or DXF."]);
+  writeFileSync(file, Buffer.concat([Buffer.from("AC1032"), Buffer.alloc(128)]));
+  const result = await run("check", home, "--json");
+  assert.equal(result.code, 0);
+  assert.equal(result.json()[0].check.summary, "DWG drawing. Only the header and file size were checked.");
+  truncateSync(file, 20 * 1024 * 1024 + 1);
+  assert.deepEqual((await run("check", file, "--json")).json()[0].check.problems, ["The DWG exceeds 20 MB. Export a smaller drawing."]);
+});
+
+test("STEP checks keep the CNC axes in order and compare concentric bend radii with the sheet", async t => {
+  const { home, run } = workspace(t);
+  const file = join(home, "model.step");
+  const model = readFileSync(join(fixtures, "boss.step"), "utf8");
+  const check = async (...args) => (await run("check", file, ...args, "--json")).json()[0].check;
+  writeFileSync(file, model.replaceAll("20.0", "501.0"));
+  assert.deepEqual((await check("--process", "cnc")).problems, ["The model measures 20 × 20 × 501 mm. Reduce the size to 1100 × 600 × 500 mm in X, Y and Z order (rule cnc.size.max)."]);
+  writeFileSync(file, model.replaceAll("20.0", "500.0"));
+  assert.equal((await check("--process", "cnc")).ok, true);
+  assert.deepEqual((await check("--process", "cnc", "--material", "Stainless steel 304")).problems, ["The model is 500 mm high. For Stainless steel 304, use at least 0.01 mm and at most 150 mm in Z (rule cnc.height)."]);
+  assert.equal((await check("--process", "cnc", "--material", "Aluminium 6061")).ok, true);
+  writeFileSync(file, model.replaceAll("20.0", "801.0"));
+  assert.deepEqual((await check("--process", "sheet-metal")).problems, ["The model measures 20 × 20 × 801 mm. Reduce the size to 800 mm on the longest side (rule sheet.size.max)."]);
+  writeFileSync(file, model.replace("#29=", "#100=CYLINDRICAL_SURFACE('',#6,8.0);\n#29="));
+  assert.equal((await check("--process", "sheet-metal", "--material", "Aluminium 5052, 2 mm")).bendThicknessMm, 2);
+  assert.deepEqual((await check("--process", "sheet-metal", "--material", "Aluminium 5052, 1 mm")).problems, ["The bend measures 2 mm through the sheet. Choose a matching sheet thickness or change the model (rule sheet.thickness)."]);
 });

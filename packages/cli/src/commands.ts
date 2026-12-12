@@ -200,6 +200,7 @@ apiCommand(["catalog"], "Orders", "getCatalog", [], views.catalog);
 apiCommand(["catalog", "options"], "Orders", "getCatalogOptions", ["process"]);
 apiCommand(["catalog", "search"], "Orders", "searchCatalogParts", ["q:query"]);
 apiCommand(["catalog", "part"], "Orders", "getCatalogPart", ["number"]);
+apiCommand(["catalog", "import"], "Orders", "importCatalogBom");
 apiCommand(["components", "search"], "Orders", "searchElectronicParts", ["q:query"]);
 apiCommand(["components", "part"], "Orders", "getElectronicPart", ["mpn"]);
 apiCommand(["components", "bom"], "Orders", "checkBom");
@@ -430,12 +431,15 @@ add({
 add({
   words: ["check"],
   group: "Local",
-  summary: "Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
+  summary: "Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DWG, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
   usage: "<file|folder...>",
-  flags: [["--material <name>", "Check print dimensions and color for this material."]],
+  flags: [
+    ["--process <id>", "Check model sizes for cnc, sheet-metal or 3d-print."],
+    ["--material <name>", "Check the sheet thickness or print dimensions and color for this material."],
+  ],
   async run(ctx) {
     if (!ctx.values.length) throw new UsageError("Name files or folders: summonmade check case.stl board.zip.");
-    const results = await checkPaths(ctx.values, flag(ctx.args, "material"));
+    const results = await checkPaths(ctx.values, flag(ctx.args, "material"), flag(ctx.args, "process"));
     ctx.result(results, (rows: typeof results) =>
       rows.length
         ? rows
@@ -465,7 +469,7 @@ add({
 add({
   words: ["files", "list"],
   group: "Local",
-  summary: "List the design files in a folder: meshes, STEP, DXF, Gerber, BOM, KiCad and board files.",
+  summary: "List the design files in a folder: meshes, STEP, DWG, DXF, Gerber, BOM, KiCad and board files.",
   usage: "[folder]",
   async run(ctx) {
     const folder = ctx.values[0] ?? ".";

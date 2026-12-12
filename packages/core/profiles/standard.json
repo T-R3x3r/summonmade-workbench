@@ -25,6 +25,8 @@
     "print-slm": { "url": null, "read": "2026-12-03", "title": "SLM metal printing" },
     "print-fdm": { "url": null, "read": "2026-12-03", "title": "FDM printing" },
     "print-316l": { "url": null, "read": "2026-12-03", "updated": "2026-09-08", "title": "316L stainless steel" },
+    "cnc-materials": { "url": null, "read": "2026-12-12", "title": "CNC machining quote, material height limits" },
+    "cnc-form": { "url": null, "read": "2026-12-12", "title": "CNC machining quote, maximum model size configuration" },
     "cnc-guideline": { "url": null, "read": "2026-12-03", "updated": "2025-08-20", "title": "CNC machining design guideline" },
     "cnc-capabilities": { "url": null, "read": "2026-12-03", "title": "CNC machining capabilities" },
     "cnc-turning": { "url": null, "read": "2026-12-03", "title": "CNC turning" },
@@ -86,7 +88,8 @@
     "cnc": [
       { "id": "aluminium-6061", "name": "Aluminium 6061", "class": "metal", "aliases": ["aluminium6061", "aluminum6061", "6061", "al6061", "aluminium", "aluminum"] },
       { "id": "aluminium-7075", "name": "Aluminium 7075", "class": "metal", "aliases": ["aluminium7075", "aluminum7075", "7075", "al7075"] },
-      { "id": "steel-45", "name": "Steel 45", "class": "metal", "aliases": ["45steel", "steel45", "c45", "steel"] },
+      { "id": "steel-q235", "name": "Steel Q235", "class": "metal", "aliases": ["q235", "q235steel"] },
+      { "id": "steel-45", "name": "Steel 45", "class": "metal", "aliases": ["45steel", "steel45", "c45", "steel", "steel1045", "1045"] },
       { "id": "stainless-304", "name": "Stainless steel 304", "class": "metal", "aliases": ["sus304", "ss304", "304", "stainlesssteel304", "stainlesssteel", "stainless"] },
       { "id": "brass-h59", "name": "Brass H59", "class": "metal", "aliases": ["brass", "h59", "brassh59", "brassc360", "c360"] },
       { "id": "copper-t2", "name": "Copper T2", "class": "metal", "aliases": ["copper", "t2", "coppert2"] },
@@ -96,6 +99,7 @@
       { "id": "pc", "name": "Polycarbonate (PC)", "class": "plastic", "aliases": ["pc", "polycarbonate"] },
       { "id": "pmma", "name": "Acrylic (PMMA)", "class": "plastic", "aliases": ["pmma", "acrylic", "plexiglass"] },
       { "id": "pom", "name": "POM (Delrin)", "class": "plastic", "aliases": ["pom", "delrin", "acetal", "pomdelrin"] },
+      { "id": "bakelite-black", "name": "Bakelite, black", "class": "plastic", "aliases": ["blackbakelite"] },
       { "id": "bakelite", "name": "Bakelite", "class": "plastic", "aliases": ["bakelite", "phenolic"] }
     ],
     "sheet-metal": [
@@ -301,7 +305,14 @@
     { "id": "print.tolerance.hole", "process": "3d-print", "title": "Hole tolerance", "kind": "info", "value": 0.5, "unit": "mm", "source": "print-guideline", "quote": "Hole tolerance: +/-0.5 mm; 316L internal holes generally shrink, within -0.5 mm" },
     { "id": "print.surface", "process": "3d-print", "title": "Surface roughness", "kind": "info", "value": "Ra 3.2 - 12", "unit": "um", "when": { "material": "steel-316l-slm" }, "source": "print-316l", "quote": "Ra 3.2 - 12um, minor pitting" },
 
-    { "id": "cnc.size.max", "process": "cnc", "title": "Largest milled part", "kind": "limit", "max": [950, 560, 120], "unit": "mm", "source": "cnc-capabilities", "quote": "Up to 950 x 560 x 120 mm (selected 3-axis machining setups)", "note": "Capacity depends on process and geometry; ask for a quote for a larger part." },
+    { "id": "cnc.height", "process": "cnc", "title": "Model height in aluminium", "kind": "limit", "min": 0.5, "unit": "mm", "when": { "material": ["aluminium-6061", "aluminium-7075"] }, "source": "cnc-materials", "quote": "Aluminum 6061, Aluminum 7075: thicknessLimitMin 0.5" },
+    { "id": "cnc.height", "process": "cnc", "title": "Model height in stainless steel", "kind": "limit", "min": 0.01, "max": 150, "unit": "mm", "when": { "material": "stainless-304" }, "source": "cnc-materials", "quote": "SUS304: thicknessLimitMin 0.01, thicknessLimitMax 150" },
+    { "id": "cnc.height", "process": "cnc", "title": "Model height in steel", "kind": "limit", "min": 4, "max": 220, "unit": "mm", "when": { "material": ["steel-45", "steel-q235"] }, "source": "cnc-materials", "quote": "Q235 Steel, 45# Steel: thicknessLimitMin 4, thicknessLimitMax 220" },
+    { "id": "cnc.height", "process": "cnc", "title": "Model height in brass or copper", "kind": "limit", "min": 0.7, "unit": "mm", "when": { "material": ["brass-h59", "copper-t2"] }, "source": "cnc-materials", "quote": "Brass - H59, Copper - T2: thicknessLimitMin 0.7" },
+    { "id": "cnc.height", "process": "cnc", "title": "Model height in black Bakelite", "kind": "limit", "min": 1, "max": 60, "unit": "mm", "when": { "material": "bakelite-black" }, "source": "cnc-materials", "quote": "Bakelite(Black): thicknessLimitMin 1, thicknessLimitMax 60" },
+    { "id": "cnc.height", "process": "cnc", "title": "Model height in plastic", "kind": "limit", "min": 1, "unit": "mm", "when": { "materialClass": "plastic" }, "source": "cnc-materials", "quote": "ABS, POM, Bakelite, PMMA, FR4, Nylon - PA6, Polycarbonate: thicknessLimitMin 1" },
+    { "id": "cnc.size.max", "process": "cnc", "title": "Largest model in X, Y and Z order", "kind": "limit", "max": [1100, 600, 500], "unit": "mm", "source": "cnc-form", "quote": "X:1100;Y:600;Z:500" },
+    { "id": "cnc.milling.size", "process": "cnc", "title": "Selected three-axis milling setups", "kind": "advice", "max": [950, 560, 120], "unit": "mm", "source": "cnc-capabilities", "quote": "Up to 950 x 560 x 120 mm (selected 3-axis machining setups)", "note": "Capacity depends on process and geometry; ask for a quote for a larger part." },
     { "id": "cnc.size.min", "process": "cnc", "title": "Smallest milled part", "kind": "limit", "min": [5, 5, 1], "unit": "mm", "source": "cnc-capabilities", "quote": "Min part size: 5 x 5 x 1 mm" },
     { "id": "cnc.turning.size", "process": "cnc", "title": "Turned part size", "kind": "info", "min": 3, "max": 230, "recommended": 6, "unit": "mm", "source": "cnc-turning", "quote": "Max build size: diameter 230, length 300; minimum build size: diameter 3; recommended size 6-230 mm" },
     { "id": "cnc.turning.length", "process": "cnc", "title": "Turned part length", "kind": "info", "max": 300, "unit": "mm", "source": "cnc-turning", "quote": "Max build size: diameter 230, length 300" },

@@ -19,7 +19,7 @@ const instructions = `The Summonmade Workbench on this computer. Summonmade gets
 
 Local tools (no account needed):
 - list_design_files finds the design files in a folder.
-- check_files checks STL, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX) and PDF files against the standard factory profile, the same checks that an upload gets.
+- check_files checks STL, 3MF, STEP, DWG, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX) and PDF files against the standard factory profile, the same checks that an upload gets.
 - profile_rules shows the manufacturing rules (minimum track width, maximum part size and more).
 - check_board_file and export_board_file work on a board file on this computer (KiCad .kicad_pcb, .board.json or Circuit JSON): rule checks, then Gerber, drill, BOM and placement files.
 - kicad_rules writes the limits of the factory profile as KiCad design rules next to a board; kicad_erc and kicad_drc run the checks of KiCad when KiCad 8 or newer is installed.
@@ -128,7 +128,7 @@ export const localTools: LocalTool[] = [
   {
     name: "list_design_files",
     title: "List design files",
-    description: "Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files.",
+    description: "Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DWG, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files.",
     input: { type: "object", properties: { folder: path("The folder; the current folder without it.") } },
     run: ({ folder }) => ({ files: designFiles(folder ?? ".") }),
   },
@@ -136,10 +136,10 @@ export const localTools: LocalTool[] = [
     name: "check_files",
     title: "Check design files",
     description:
-      "Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder.",
-    input: { type: "object", properties: { material: { type: "string", description: "Print material for size and color checks." }, paths: { type: "array", items: { type: "string" }, description: "Files or folders." } }, required: ["paths"] },
-    run: async ({ paths, material }) => {
-      const files = await checkPaths(paths, material);
+      "Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DWG headers, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder.",
+    input: { type: "object", properties: { process: { type: "string", enum: ["cnc", "sheet-metal", "3d-print"] }, material: { type: "string", description: "Sheet material with thickness or print material for size and color checks." }, paths: { type: "array", items: { type: "string" }, description: "Files or folders." } }, required: ["paths"] },
+    run: async ({ paths, material, process }) => {
+      const files = await checkPaths(paths, material, process);
       return { passed: files.every((f) => f.check.ok), files };
     },
   },

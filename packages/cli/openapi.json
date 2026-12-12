@@ -525,13 +525,13 @@
             "name": "quantity",
             "in": "query",
             "required": false,
-            "description": "The pieces to price; 1 when not given.",
+            "description": "The pieces to price, from 1 to 1,000,000. Defaults to 1.",
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "description": "The pieces to price; 1 when not given.",
+              "description": "The pieces to price, from 1 to 1,000,000. Defaults to 1.",
               "type": "integer",
               "minimum": 1,
-              "maximum": 10000
+              "maximum": 1000000
             }
           }
         ],
@@ -542,6 +542,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CatalogPart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/parts/import": {
+      "post": {
+        "operationId": "importCatalogBom",
+        "summary": "Make a draft order from a CSV list of catalog parts. Give each catalog part number and its quantity, then check the parts and submit the order for a quote.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogBom"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -781,7 +823,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           },
@@ -859,7 +901,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -915,7 +957,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -3428,6 +3470,105 @@
       "StencilBuild": {
         "type": "object",
         "properties": {
+          "multipleDesigns": {
+            "description": "Put several board designs on the same stencil.",
+            "type": "boolean"
+          },
+          "ultrasonicAdhesive": {
+            "description": "Use ultrasonic-resistant adhesive on a framed stencil.",
+            "type": "boolean"
+          },
+          "step": {
+            "description": "For a framed step stencil, give the side, the thickness of the step and the remaining steel, and the areas to change.",
+            "type": "object",
+            "properties": {
+              "side": {
+                "type": "string",
+                "enum": [
+                  "squeegee",
+                  "board"
+                ]
+              },
+              "thicknessMm": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.3
+              },
+              "otherThicknessMm": {
+                "type": "number",
+                "minimum": 0.06,
+                "maximum": 0.3
+              },
+              "areas": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "side",
+              "thicknessMm",
+              "otherThicknessMm",
+              "areas"
+            ],
+            "additionalProperties": false
+          },
+          "cutMm": {
+            "description": "Cut a frameless stencil to X by Y millimetres within the usable area.",
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "multipleOf": 0.1
+              },
+              "y": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "multipleOf": 0.1
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "engraving": {
+            "description": "Engrave the standard label or your own text.",
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "default"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "remark": {
+            "description": "Instructions for the stencil, including any extra designs.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "boardPart": {
+            "description": "Use the paste layers of this board in parts, counting from 1. Upload the Gerber archive once to the board.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
           "framework": {
             "description": "True: a stencil in a frame, for a printing machine. Standard: without a frame.",
             "type": "boolean"
@@ -3674,7 +3815,7 @@
                       "type": "string",
                       "allOf": [
                         {
-                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                         },
                         {
                           "pattern": "\\.(png|jpe?g)$"
@@ -3719,7 +3860,7 @@
             "type": "string",
             "allOf": [
               {
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
               },
               {
                 "pattern": "\\.(png|pdf)$"
@@ -3740,6 +3881,103 @@
       "CncBuild": {
         "type": "object",
         "properties": {
+          "operation": {
+            "description": "Assemblies and electrical discharge machining need review before pricing.",
+            "type": "string",
+            "enum": [
+              "machining",
+              "assembly",
+              "edm"
+            ]
+          },
+          "drawings": {
+            "description": "Pair a PDF, DWG or DXF with each STEP model by file name. Give any separate thread files and artwork on the same row.",
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                    },
+                    {
+                      "pattern": "\\.ste?p$"
+                    }
+                  ],
+                  "description": "The file name, which is also its address in the order."
+                },
+                "drawing": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                    },
+                    {
+                      "pattern": "\\.(dwg|dxf|pdf)$"
+                    }
+                  ],
+                  "description": "The file name, which is also its address in the order."
+                },
+                "threadFiles": {
+                  "description": "Up to five drawings with thread sizes, each up to 20 MB. Set threads to true.",
+                  "minItems": 1,
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "allOf": [
+                      {
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                      },
+                      {
+                        "pattern": "\\.(dwg|dxf|pdf|jpe?g|png)$"
+                      }
+                    ],
+                    "description": "The file name, which is also its address in the order."
+                  }
+                },
+                "markingDrawing": {
+                  "description": "A DWG or DXF with the artwork, up to 20 MB. A DWG or DXF drawing can also supply the artwork.",
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                    },
+                    {
+                      "pattern": "\\.(dwg|dxf)$"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "model",
+                "drawing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "threadFiles": {
+            "description": "Up to five drawings with thread sizes, each up to 20 MB. Set threads to true.",
+            "minItems": 1,
+            "maxItems": 5,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                },
+                {
+                  "pattern": "\\.(dwg|dxf|pdf|jpe?g|png)$"
+                }
+              ],
+              "description": "The file name, which is also its address in the order."
+            }
+          },
           "finishes": {
             "description": "Finishing steps of the factory by name, each with its choice, as GET /api/v1/catalog/options?process=cnc&material=<material> lists them for the material, for example {\"Brushing\": \"\"}, {\"Laser marking\": \"\"} or {\"UV Printing\": \"Black\"}. An empty choice takes the first choice. They come on top of the finish of the part. The factory takes one step of each group, and some steps exclude others.",
             "type": "object",
@@ -3754,18 +3992,32 @@
             }
           },
           "threads": {
-            "description": "True: the part has threaded holes that the factory cuts. Put the thread sizes in options.cnc.drawing. Threads do not change the price.",
+            "description": "Show the thread sizes in the drawing or in threadFiles.",
             "type": "boolean"
           },
           "drawing": {
-            "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the tolerances, the surface roughness and the threads. A tolerance or roughness that needs a drawing needs this file.",
+            "description": "A PDF, DWG or DXF for one model, up to 20 MB. Show the tolerances, roughness and threads.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+            "allOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+              },
+              {
+                "pattern": "\\.(dwg|dxf|pdf)$"
+              }
+            ]
           },
           "markingDrawing": {
-            "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of UV printing or laser marking. Without it, a DXF in options.cnc.drawing serves for the artwork.",
+            "description": "A DWG or DXF with the artwork, up to 20 MB. A DWG or DXF drawing can also supply the artwork.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+            "allOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+              },
+              {
+                "pattern": "\\.(dwg|dxf)$"
+              }
+            ]
           }
         },
         "description": "CNC machining: finishing steps, threads and drawings. Every field is optional."
@@ -3773,6 +4025,94 @@
       "SheetBuild": {
         "type": "object",
         "properties": {
+          "bodies": {
+            "description": "For one assembly, give the material and finishing steps of each body.",
+            "minItems": 2,
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "body": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "name"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "index"
+                        },
+                        "index": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "index"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "Choose a body by the name the factory reads or by position in the factory list, counting from 1."
+                },
+                "material": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80,
+                  "description": "The material, for example \"FR-4\", \"PLA (FDM)\" or \"Aluminium 6061\". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example \"BAGB-M1G1-B-B-N-D6-L100-M3-N3\"; GET /api/v1/catalog/parts finds it."
+                },
+                "finishes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "additionalProperties": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              },
+              "required": [
+                "body",
+                "material",
+                "finishes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "remark": {
+            "description": "Instructions for the sheet metal part.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "fasteners": {
+            "description": "Model the fasteners and show the positions and specifications on the drawing.",
+            "type": "boolean"
+          },
           "finishes": {
             "description": "Finishing steps of the factory by name, each with its choices, as GET /api/v1/catalog/options?process=sheet-metal&material=<material> lists them for the material, for example {\"Powder Coating\": \"Red, Glossy\"}, {\"Silkscreen\": \"Monochrome\"}, {\"Silkscreen\": \"Customized: 3 colors, black, white and red\"} or {\"Laser marking\": \"\"}. Choices go in the order of the levels, separated by commas; an empty choice takes the first choice. They come on top of the finish of the part. The factory takes one step of each group and up to 5 steps.",
             "type": "object",
@@ -3795,14 +4135,28 @@
             "type": "boolean"
           },
           "drawing": {
-            "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the threads, and for an assembly the assembly and the welds.",
+            "description": "A PDF, DWG, DXF, JPG or PNG up to 20 MB showing threads, fasteners, assembly or welds.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+            "allOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+              },
+              {
+                "pattern": "\\.(dwg|dxf|pdf|jpe?g|png)$"
+              }
+            ]
           },
           "markingDrawing": {
-            "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of silkscreen or laser marking. Without it, a DXF in options.sheet.drawing serves for the artwork.",
+            "description": "A DWG or DXF with the artwork, up to 20 MB. A DWG or DXF drawing can also supply the artwork.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+            "allOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+              },
+              {
+                "pattern": "\\.(dwg|dxf)$"
+              }
+            ]
           }
         },
         "description": "Sheet metal: finishing steps, threads, welding and drawings. Every field is optional."
@@ -4010,6 +4364,63 @@
       "PartOptions": {
         "type": "object",
         "properties": {
+          "catalog": {
+            "description": "Catalog part specifications or a request for review.",
+            "type": "object",
+            "properties": {
+              "parameters": {
+                "description": "Series parameter names and values from the catalog.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "machining": {
+                "description": "Optional machining names and values from the series.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "request": {
+                "description": "Request a review. Give the specifications, use and finish in notes and upload drawings to the part.",
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "enclosure",
+                      "special-part",
+                      "cable-assembly"
+                    ]
+                  },
+                  "notes": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "kind",
+                  "notes"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
           "color": {
             "description": "3D printing: the color of the material, as GET /api/v1/catalog/options?process=3d-print lists it, for example \"Black\". Without it, the standard color of the material. The finishing steps of the factory depend on the color.",
             "type": "string",
@@ -4017,13 +4428,13 @@
             "maxLength": 60
           },
           "tolerance": {
-            "description": "CNC: the general tolerance, \"ISO 2768 medium\" (standard), \"±0.10mm\", \"±0.05mm\" or \"±0.02mm\", as GET /api/v1/catalog/options?process=cnc lists it for the material. ±0.05mm and ±0.02mm need a drawing in options.cnc.drawing.",
+            "description": "CNC: the general tolerance, \"ISO 2768 medium\" (standard), \"±0.10mm\", \"±0.05mm\" or \"±0.02mm\", as GET /api/v1/catalog/options?process=cnc lists it for the material. ±0.05mm and ±0.02mm need a drawing in options.cnc.drawing or options.cnc.drawings.",
             "type": "string",
             "minLength": 1,
             "maxLength": 40
           },
           "roughness": {
-            "description": "CNC: the surface roughness, \"Standard\" (standard), \"Strict\" or \"Premium\", as the options list it for the material and the finishing steps. Strict and Premium need a drawing in options.cnc.drawing.",
+            "description": "CNC: the surface roughness, \"Standard\" (standard), \"Strict\" or \"Premium\", as the options list it for the material and the finishing steps. Strict and Premium need a drawing in options.cnc.drawing or options.cnc.drawings.",
             "type": "string",
             "minLength": 1,
             "maxLength": 40
@@ -4097,8 +4508,8 @@
           "quantity": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10000,
-            "description": "The number of pieces. For bare board panels, count panels. For assembly, count individual boards."
+            "maximum": 1000000,
+            "description": "The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
           },
           "board": {
             "description": "For the processes pcb and pcb-assembly: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
@@ -4117,7 +4528,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -4166,8 +4577,8 @@
           "quantity": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10000,
-            "description": "The number of pieces. For bare board panels, count panels. For assembly, count individual boards."
+            "maximum": 1000000,
+            "description": "The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
           },
           "board": {
             "description": "For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
@@ -4250,13 +4661,14 @@
               "bom",
               "placement",
               "step",
+              "dwg",
               "dxf",
               "pdf",
               "image",
               "paste",
               "firmware"
             ],
-            "description": "mesh: STL, OBJ, textured ZIP or 3MF. image: PNG or JPEG. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV, TSV, XLS or XLSX files for assembly. step: a 3D CAD model. dxf: a flat drawing. pdf: a drawing. paste: a Gerber paste layer. firmware: Intel HEX or binary firmware."
+            "description": "mesh: STL, OBJ, textured ZIP or 3MF. image: PNG or JPEG. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV, TSV, XLS or XLSX files for assembly. step: a 3D CAD model. dwg: a drawing checked by header and size. dxf: a flat drawing. pdf: a drawing. paste: a Gerber paste layer. firmware: Intel HEX or binary firmware."
           },
           "format": {
             "type": "string",
@@ -4309,6 +4721,14 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "isAssembly": {
+            "description": "The STEP model places several components.",
+            "type": "boolean"
+          },
+          "bendThicknessMm": {
+            "description": "The thickness between concentric bend surfaces in millimetres.",
+            "type": "number"
           },
           "units": {
             "description": "The length unit that the file declares, for example \"mm\" or \"inch\".",
@@ -4508,7 +4928,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
             "description": "The file name, which is also its address in the order."
           },
           "size": {
@@ -4826,14 +5246,14 @@
           "quantity": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10000,
-            "description": "The number of pieces. For bare board panels, count panels. For assembly, count individual boards."
+            "maximum": 1000000,
+            "description": "The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
           },
           "files": {
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             },
             "description": "The names of the order files that make this part. In an order of one part, every file of the order belongs to the part."
@@ -7594,7 +8014,7 @@
                           },
                           "drawing": {
                             "type": "boolean",
-                            "description": "True when the tolerance needs options.cnc.drawing."
+                            "description": "True when the tolerance needs options.cnc.drawing or a drawing per model in options.cnc.drawings."
                           }
                         },
                         "required": [
@@ -7694,7 +8114,7 @@
                         },
                         "artwork": {
                           "type": "boolean",
-                          "description": "True when the step needs a DXF drawing with the artwork (options.cnc.markingDrawing)."
+                          "description": "True when the step needs a DWG or DXF drawing with the artwork (options.cnc.markingDrawing)."
                         }
                       },
                       "required": [
@@ -7718,7 +8138,7 @@
                         },
                         "drawing": {
                           "type": "boolean",
-                          "description": "True when the roughness needs options.cnc.drawing."
+                          "description": "True when the roughness needs options.cnc.drawing or a drawing per model in options.cnc.drawings."
                         }
                       },
                       "required": [
@@ -7824,7 +8244,7 @@
                         },
                         "artwork": {
                           "type": "boolean",
-                          "description": "True when the step needs a DXF drawing with the artwork (options.sheet.markingDrawing)."
+                          "description": "True when the step needs a DWG or DXF drawing with the artwork (options.sheet.markingDrawing)."
                         }
                       },
                       "required": [
@@ -8070,6 +8490,36 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "machining": {
+            "description": "Optional machining for this series.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "A key in options.catalog.machining. Fields with the same prefix before the dot belong together."
+                },
+                "toggle": {
+                  "type": "boolean",
+                  "description": "Give \"true\" for a switch or a number as text for a dimension."
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "Give this field when choosing the machining group."
+                }
+              },
+              "required": [
+                "name",
+                "toggle",
+                "required"
+              ]
+            }
+          },
+          "review": {
+            "description": "Submit the order for review to get a price.",
+            "type": "boolean"
+          },
           "quantity": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -8122,6 +8572,64 @@
           "kind",
           "name"
         ]
+      },
+      "CatalogBom": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "A short name for the order, as people call the product or the part."
+          },
+          "shipCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "MT",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK",
+              "US",
+              "GB"
+            ],
+            "description": "The ISO country code of the delivery address."
+          },
+          "bom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384,
+            "description": "CSV text with the header number,quantity and up to 30 rows. Give a complete catalog part number and a piece count on each row."
+          }
+        },
+        "required": [
+          "title",
+          "shipCountry",
+          "bom"
+        ],
+        "additionalProperties": false
       },
       "WebhookEvent": {
         "type": "object",

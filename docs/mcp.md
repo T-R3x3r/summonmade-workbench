@@ -8,8 +8,8 @@ These tools work on files on your computer and need no account.
 
 | Tool | What it does |
 | --- | --- |
-| `list_design_files` | Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files. |
-| `check_files` | Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder. |
+| `list_design_files` | Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DWG, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files. |
+| `check_files` | Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DWG headers, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder. |
 | `profile_rules` | Shows the manufacturing rules of the standard factory profile, such as the minimum track width of a board or the largest 3D print. Words filter the rules by id or title. |
 | `check_board_file` | Checks a circuit board file (KiCad .kicad_pcb, .board.json or Circuit JSON) against the standard factory profile: clearances, track widths, drills, copper to the edge, silkscreen and more. |
 | `export_board_file` | Writes the manufacturing files of a board: Gerber and drill files with a Gerber zip, the BOM, the pick and place file and KiCad files. |
@@ -35,6 +35,7 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | `get_catalog_options` | List the choices of a process: the fields of an order part, the materials with their finishes, colors, layers and thicknesses, the factory's advanced board options or stencil sizes, and the rules of the factory's order form. No sign-in needed. |
 | `search_catalog_parts` | Search the factory catalog of mechanical and mechatronic parts: linear shafts, bearings, screws, profiles, pneumatics, motors, cables and more. Order a part with the process catalog-part and the part number as the material. |
 | `get_catalog_part` | Look up a part number or a series code of the factory catalog. A part number gives the price for the quantity, the days to dispatch, the stock and whether an order can take the part. A series code gives the parameters and the templates of its part numbers. |
+| `import_catalog_bom` | Make a draft order from a CSV list of catalog parts. Give each catalog part number and its quantity, then check the parts and submit the order for a quote. |
 | `list_orders` | List the orders in your account, the most recently changed first. |
 | `create_order` | Start an order as a draft. Then upload the files and submit the order for a quote. |
 | `get_order` | Read an order with the assembly guide and every event of the order. |

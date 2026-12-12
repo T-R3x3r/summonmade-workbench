@@ -180,9 +180,26 @@ summonmade catalog part <number>
 
 | Flag | What it does |
 | --- | --- |
-| `--quantity <number>` | The pieces to price; 1 when not given. |
+| `--quantity <number>` | The pieces to price, from 1 to 1,000,000. Defaults to 1. |
 
 API: `getCatalogPart`.
+
+### summonmade catalog import
+
+Make a draft order from a CSV list of catalog parts. Give each catalog part number and its quantity, then check the parts and submit the order for a quote.
+
+```sh
+summonmade catalog import
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--title <string>` | Required. A short name for the order, as people call the product or the part. |
+| `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. The ISO country code of the delivery address. |
+| `--bom <string>` | Required. CSV text with the header number,quantity and up to 30 rows. Give a complete catalog part number and a piece count on each row. |
+| `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
+
+API: `importCatalogBom`.
 
 ### summonmade components search
 
@@ -260,7 +277,7 @@ summonmade orders create
 | `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
-| `--quantity <number>` | The number of pieces. For bare board panels, count panels. For assembly, count individual boards. |
+| `--quantity <number>` | The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
 | `--stencil <json>` | For an order of one stencil: how the stencil is made. |
 | `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
@@ -295,7 +312,7 @@ summonmade orders update <order>
 | `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
-| `--quantity <number>` | The number of pieces. For bare board panels, count panels. For assembly, count individual boards. |
+| `--quantity <number>` | The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
 | `--stencil <json>` | For an order of one stencil: how the stencil is made. |
 | `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
@@ -781,7 +798,7 @@ API: `deleteWebhook`.
 
 ### summonmade check
 
-Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
+Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DWG, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
 
 ```sh
 summonmade check <file|folder...>
@@ -789,11 +806,12 @@ summonmade check <file|folder...>
 
 | Flag | What it does |
 | --- | --- |
-| `--material <name>` | Check print dimensions and color for this material. |
+| `--process <id>` | Check model sizes for cnc, sheet-metal or 3d-print. |
+| `--material <name>` | Check the sheet thickness or print dimensions and color for this material. |
 
 ### summonmade files list
 
-List the design files in a folder: meshes, STEP, DXF, Gerber, BOM, KiCad and board files.
+List the design files in a folder: meshes, STEP, DWG, DXF, Gerber, BOM, KiCad and board files.
 
 ```sh
 summonmade files list [folder]

@@ -11,6 +11,7 @@ const MEDIA_TYPES: Record<string, string> = {
   ".3mf": "model/3mf",
   ".step": "model/step",
   ".stp": "model/step",
+  ".dwg": "image/vnd.dwg",
   ".dxf": "image/vnd.dxf",
   ".zip": "application/zip",
   ".tsv": "text/tab-separated-values",

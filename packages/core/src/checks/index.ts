@@ -34,6 +34,30 @@ export function reviewPrint(check: FileCheck, material: string) {
   check.ok = !check.problems.length;
 }
 
+export function reviewMachining(check: FileCheck, process: "cnc" | "sheet-metal", material = "") {
+  if (!check.ok || check.kind !== "step" || check.isAssembly || (check.parts ?? 0) > 1) return;
+  const size = check.sizeMm;
+  const context = partContext(process, material);
+  const max = sizeRules(process, context).max!;
+  const limit = asBox(max.max, 3);
+  if (size?.some((v, i) => v > limit[i]))
+    check.problems.push(`The model measures ${formatSize(size)}. Reduce the size to ${formatSize(max.max!)}${process === "cnc" ? " in X, Y and Z order" : " on the longest side"} (rule ${max.id}).`);
+  else if (process === "cnc" && size && !fits(size, asBox(rule("cnc.milling.size", {})!.max, 3)))
+    check.warnings.push("The part exceeds the size of selected three-axis setups. Ask for a quote to check the machining setup.");
+  if (process === "cnc" && size) {
+    const height = rule("cnc.height", context);
+    if (height && (size[2] < Number(height.min) || size[2] > Number(height.max)))
+      check.problems.push(`The model is ${size[2]} mm high. For ${material}, use ${limitText(height)} in Z (rule cnc.height).`);
+  }
+  if (process === "sheet-metal") {
+    const thickness = check.bendThicknessMm;
+    const chosen = /,\s*([\d.]+)\s*mm$/i.exec(material);
+    if (thickness && (!rule("sheet.thickness", {})!.options!.includes(thickness) || (chosen && Number(chosen[1]) !== thickness)))
+      check.problems.push(`The bend measures ${thickness} mm through the sheet. Choose a matching sheet thickness or change the model (rule sheet.thickness).`);
+  }
+  check.ok = !check.problems.length;
+}
+
 export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCheck> {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
   if (!bytes.length)
@@ -73,6 +97,14 @@ export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCh
       case "step":
       case "stp":
         return checkStep(bytes);
+      case "dwg": {
+        const signature = new TextDecoder().decode(bytes.subarray(0, 6));
+        const problems = [];
+        if (bytes.length > 20 * 1024 * 1024) problems.push("The DWG exceeds 20 MB. Export a smaller drawing.");
+        else if (bytes.length < 64 || !/^AC10(09|12|14|15|18|21|24|27|32)$/.test(signature))
+          problems.push("The file has no supported DWG header. Export the drawing again as DWG or DXF.");
+        return { kind: "dwg", format: "DWG", ok: !problems.length, problems, warnings: [], summary: problems.length ? "The DWG failed the file check." : "DWG drawing. Only the header and file size were checked." };
+      }
       case "dxf":
         return checkDxf(bytes);
       default:
@@ -101,6 +133,7 @@ function kindOf(extension: string): FileCheck["kind"] {
   if (extension === "zip") return "gerber";
   if (["csv", "tsv", "xls", "xlsx"].includes(extension)) return "bom";
   if (extension === "step" || extension === "stp") return "step";
+  if (extension === "dwg") return "dwg";
   if (extension === "dxf") return "dxf";
   return "pdf";
 }

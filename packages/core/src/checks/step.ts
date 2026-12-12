@@ -64,11 +64,15 @@ export function checkStep(bytes: Uint8Array): FileCheck {
   else if (!solids) warnings.push("The file has surfaces but no solid body. A closed solid quotes and makes more reliably.");
 
   let sizeMm: number[] | undefined;
+  let bendThicknessMm: number | undefined;
   if (solids && !assembly) {
     const read = readGeometry(text);
     if (read === "invalid") return fail("A STEP coordinate or radius is outside the numeric range. Check the dimensions and export the part again.");
     if (!read) warnings.push(`The file has more than ${maxStepEntities.toLocaleString("en")} points and circles. Summonmade does not read the size of so large a file, so a person checks the quote.`);
-    else if (Number.isFinite(read.min[0])) sizeMm = [0, 1, 2].map((a) => round((read.max[a] - read.min[a]) * scale, 2));
+    else {
+      if (Number.isFinite(read.min[0])) sizeMm = [0, 1, 2].map((a) => round((read.max[a] - read.min[a]) * scale, 2));
+      if (read.bend && solids === 1) bendThicknessMm = round(read.bend * scale, 2);
+    }
   }
   if (assembly) warnings.push("The file is an assembly. Summonmade reads the size of single parts only, so a person checks the quote.");
   if (sizeMm && !sizeMm.every(Number.isFinite)) return fail("The STEP dimensions are outside the numeric range. Check the units and export the part again.");
@@ -86,12 +90,14 @@ export function checkStep(bytes: Uint8Array): FileCheck {
     warnings,
     ...(sizeMm && { sizeMm }),
     parts: bodies,
+    ...(assembly && { isAssembly: true }),
+    ...(bendThicknessMm && { bendThicknessMm }),
     ...(units && { units }),
   };
 }
 
 /** In the unit of the file; null when the file has more than `maxStepEntities` entities. Each statement is read once. */
-function readGeometry(text: string): { min: number[]; max: number[] } | null | "invalid" {
+function readGeometry(text: string): { min: number[]; max: number[]; bend?: number } | null | "invalid" {
   // Three numbers per point or direction; the entity numbers of the location and the axis per placement.
   const coordinates: number[] = [];
   const placements: number[] = [];
@@ -99,8 +105,9 @@ function readGeometry(text: string): { min: number[]; max: number[] } | null | "
   const slots = new Map<number, number>();
   const vertices: number[] = [];
   const circles: number[] = [];
+  const cylinders: number[] = [];
   let entities = 0;
-  const head = /#(\d{1,15})\s*=\s*(CARTESIAN_POINT|VERTEX_POINT|DIRECTION|AXIS2_PLACEMENT_3D|CIRCLE)\s*\(/gi;
+  const head = /#(\d{1,15})\s*=\s*(CARTESIAN_POINT|VERTEX_POINT|DIRECTION|AXIS2_PLACEMENT_3D|CIRCLE|CYLINDRICAL_SURFACE)\s*\(/gi;
   for (let m = head.exec(text); m; m = head.exec(text)) {
     const start = head.lastIndex;
     const end = text.indexOf(";", start);
@@ -127,7 +134,7 @@ function readGeometry(text: string): { min: number[]; max: number[] } | null | "
     } else {
       slots.delete(id);
       if (type === "VERTEX_POINT") vertices.push(refs(args)[0] ?? -1);
-      else circles.push(refs(args)[0] ?? -1, numbers(args.replace(/#\d+/g, "")).at(-1) ?? 0);
+      else (type === "CIRCLE" ? circles : cylinders).push(refs(args)[0] ?? -1, numbers(args.replace(/#\d+/g, "")).at(-1) ?? 0);
     }
   }
   const point = (id: number) => {
@@ -159,7 +166,33 @@ function readGeometry(text: string): { min: number[]; max: number[] } | null | "
     const length = Math.hypot(...axis) || 1;
     if (center) include(center, axis.map((n) => radius * Math.sqrt(Math.max(0, 1 - (n / length) ** 2))));
   }
-  return { min, max };
+  // A cylindrical bend has inner and outer faces on the same axis. Ambiguous pairs give no measurement.
+  const surfaces = new Map<string, Set<number>>();
+  for (let i = 0; i < cylinders.length; i += 2) {
+    const slot = slots.get(cylinders[i]);
+    if (slot === undefined || slot % 2 === 0) continue;
+    const origin = point(placements[slot - 1]);
+    const axis = point(placements[slot]);
+    const radius = cylinders[i + 1];
+    if (!origin || !axis || !Number.isFinite(radius) || radius <= 0) continue;
+    const length = Math.hypot(...axis);
+    if (!length) continue;
+    const direction = axis.map(v => v / length);
+    const distance = direction.reduce((sum, v, j) => sum + v * origin[j], 0);
+    const base = origin.map((v, j) => v - distance * direction[j]);
+    const sign = (direction.find(v => Math.abs(v) > 1e-8) ?? 1) < 0 ? -1 : 1;
+    const key = [...base, ...direction.map(v => v * sign)].map(v => round(v, 7)).join(",");
+    const radii = surfaces.get(key) ?? new Set<number>();
+    radii.add(radius);
+    surfaces.set(key, radii);
+  }
+  const bends = new Set<number>();
+  for (const radii of surfaces.values()) {
+    if (radii.size !== 2) continue;
+    const [a, b] = radii;
+    bends.add(round(Math.abs(a - b), 7));
+  }
+  return { min, max, bend: bends.size === 1 ? [...bends][0] : undefined };
 }
 
 function fail(problem: string): FileCheck {
