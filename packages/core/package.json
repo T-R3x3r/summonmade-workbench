@@ -17,8 +17,5 @@
   },
   "files": ["src", "profiles"],
   "peerDependencies": { "react": "^19.2.0" },
-  "peerDependenciesMeta": { "react": { "optional": true } },
-  "scripts": {
-    "test": "node ../../scripts/test.mjs packages/core/test"
-  }
+  "peerDependenciesMeta": { "react": { "optional": true } }
 }

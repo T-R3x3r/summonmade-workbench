@@ -2,10 +2,8 @@ import type { FileCheck } from "./types";
 import { formatSize, indexSoup, measureMesh, meshFindings, round } from "./mesh";
 
 /**
- * STL in both forms. A binary STL has an 80-byte header, a triangle count and 50 bytes per
- * triangle; an ASCII STL starts with "solid" and lists "vertex x y z" lines. A file that starts
- * with "solid" but has exactly the binary length is binary: some exporters write "solid" into the
- * binary header. STL has no units, so the numbers are millimetres.
+ * Some exporters write "solid" into the header of a binary STL, so the exact binary length decides.
+ * STL has no units: the numbers are millimetres.
  */
 export function checkStl(bytes: Uint8Array): FileCheck {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -26,7 +24,6 @@ export function checkStl(bytes: Uint8Array): FileCheck {
   } else if (head.startsWith("solid")) {
     format = "ASCII STL";
     const text = new TextDecoder().decode(bytes);
-    // The coordinates go into a typed array that doubles when it is full: 4 bytes for each number.
     let values = new Float32Array(1024);
     let count = 0;
     for (const match of text.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi)) {

@@ -1,10 +1,5 @@
 import { bold, date, dim, fields, green, money, plain, red, status, table, yellow } from "./output";
 
-/**
- * The text views of API results for people. Each view takes the JSON of one response schema of the
- * API (OrderList, OrderDetail, Design, ...). A result without a view prints as indented text.
- */
-
 type Json = Record<string, any>;
 
 const list = (values: unknown) => (Array.isArray(values) && values.length ? values.join(", ") : "-");
@@ -210,7 +205,6 @@ export function instructions(data: Json) {
   return i ? i.markdown : dim("No assembly guide yet. Write one with: summonmade guide set <order> @guide.md");
 }
 
-export const signedUp = (data: Json) =>
-  `${bold("Account")} ${data.account?.id}\n${dim("API key (saved in the settings, shows only once):")} ${data.apiKey}`;
+export const signedUp = (data: Json) => `${bold("Account")} ${data.account?.id}\n${dim("API key")} ${data.key} ${dim(`saved in ${data.savedIn}`)}`;
 
 export const deleted = () => green("Deleted.");

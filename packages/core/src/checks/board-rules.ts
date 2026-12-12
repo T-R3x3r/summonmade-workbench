@@ -1,46 +1,30 @@
+import { round } from "./mesh";
 import { asBox, bigEnough, context, fits, formatSize, limitText, rule, ruleLine, type Rule, type RuleFinding } from "./profile";
 
-/**
- * The factory rules that a Gerber zip shows: the board size and the copper layers, the drill sizes in the drill
- * files, and the thinnest lines in the copper and silkscreen layers. The line widths come from the apertures
- * that draw lines; copper fills (regions) do not count. A Gerber file cannot tell a track from other copper with
- * certainty, so thin lines give warnings; the board size, the layers and the drills can block the order.
- */
+// A Gerber file cannot tell a track from other copper with certainty, so thin lines give warnings only.
 
-/** A drill file: its text, or the tool diameters and the plating that `measureDrill` read from the text. */
-export type DrillFile = { name: string; text: string } | { name: string; sizes: number[]; unplated: boolean };
+type DrillFile = ReturnType<typeof measureDrill>;
+type LayerFile = ReturnType<typeof measureLayer>;
 
-/** A copper or silkscreen layer: its text, or the thinnest line that `measureLayer` read from the text. */
-export type LayerFile = { layer: "copper" | "silk"; name: string; text: string } | { layer: "copper" | "silk"; name: string; thinnest: number | undefined };
+export const measureDrill = (name: string, text: string) => ({ minimum: smallest(drillSizes(text)), unplated: unplated(name, text) });
 
-/** The measures of a drill file, so that the text can go before the next file is read. */
-export const measureDrill = (name: string, text: string): DrillFile => ({ name, sizes: drillSizes(text), unplated: unplated(name, text) });
-
-/** The measures of a copper or silkscreen layer, so that the text can go before the next file is read. */
-export const measureLayer = (layer: LayerFile["layer"], name: string, text: string, budget?: CommandBudget): LayerFile => ({
+export const measureLayer = (layer: "copper" | "silk", text: string, budget: CommandBudget) => ({
   layer,
-  name,
   thinnest: thinnestLine(text, layer === "copper", budget),
 });
 
-/** A Gerber zip that Summonmade does not read, with the reason. */
 export class GerberError extends Error {}
 
-/** The most commands that the line check reads from the Gerber files of one zip together. */
-export const maxGerberCommands = 4_000_000;
+const maxGerberCommands = 4_000_000;
 
-/** The commands that the line check can still read from the Gerber files of one zip. Give the same budget to each file. */
-export interface CommandBudget {
+interface CommandBudget {
   left: number;
 }
 
-/** A new budget for the line check of the Gerber files of one zip. */
 export const commandBudget = (): CommandBudget => ({ left: maxGerberCommands });
 
-/** The most apertures that one Gerber file can define for the line check; real files define a few hundred. */
 const maxApertures = 100_000;
 
-/** True when the characters from `from` to `to` hold one of the letters D, G, X or Y, which every operation needs. */
 export function hasOperation(text: string, from: number, to: number) {
   for (let at = from; at < to; at++) {
     const c = text.charCodeAt(at);
@@ -55,7 +39,6 @@ function isSpace(c: number) {
   return c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
 }
 
-/** True when the characters from `from` to `to` hold an X or a Y, then a digit, with a + or - between them or not. */
 function hasCoordinate(text: string, from: number, to: number) {
   for (let at = from; at < to; at++) {
     const c = text.charCodeAt(at);
@@ -67,7 +50,6 @@ function hasCoordinate(text: string, from: number, to: number) {
   return false;
 }
 
-/** True when the characters from `from` to `to` are one or more digits. */
 function digitsOnly(text: string, from: number, to: number) {
   if (from >= to) return false;
   for (let at = from; at < to; at++) {
@@ -77,20 +59,16 @@ function digitsOnly(text: string, from: number, to: number) {
   return true;
 }
 
-/** The most tools that the drill check reads from one drill file; real files define a few dozen. */
 const maxTools = 10_000;
 
 const smallest = (values: number[]) => values.reduce((a, b) => Math.min(a, b), Infinity);
 const largest = (values: number[]) => values.reduce((a, b) => Math.max(a, b), -Infinity);
 
-export interface BoardRuleResult {
+interface BoardRuleResult {
   problems: string[];
   warnings: string[];
   rules: RuleFinding[];
-  smallestDrillMm?: number;
 }
-
-const round = (value: number, digits = 3) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 function finding(r: Rule, status: RuleFinding["status"], measured?: RuleFinding["measured"], limit?: RuleFinding["limit"]): RuleFinding {
   const fallback = r.min ?? r.max ?? r.options?.map(String).join(", ") ?? r.value;
@@ -98,18 +76,20 @@ function finding(r: Rule, status: RuleFinding["status"], measured?: RuleFinding[
   return { id: r.id, title: r.title, status, ...(measured !== undefined && { measured }), ...(value !== undefined && { limit: value }), ...(r.unit && { unit: r.unit }) };
 }
 
-/** The tool diameters of an Excellon drill file, in millimetres. */
-export function drillSizes(text: string): number[] {
+/** The tool diameters of an Excellon file, in millimetres. */
+function drillSizes(text: string): number[] {
   const headerEnd = /^%\s*$/m.exec(text)?.index;
   const header = headerEnd === undefined ? text : text.slice(0, headerEnd);
-  // The FORMAT comment of KiCad, as in ; FORMAT={-:-/ absolute / metric / decimal}: only the first one, and only its first characters.
+  // The FORMAT comment of KiCad: ; FORMAT={-:-/ absolute / metric / decimal}.
   const formatAt = header.search(/FORMAT=\{/i);
   const format = formatAt < 0 ? "" : (/^FORMAT=\{[^}]*/i.exec(header.slice(formatAt, formatAt + 256))?.[0] ?? "");
   const inch = /\bINCH\b/i.test(header) || /inch/i.test(format);
   const metric = /\bMETRIC\b/i.test(header) || /metric/i.test(format);
   const sizes: number[] = [];
   for (const match of text.matchAll(/^T(\d+)(?:[A-Z]\S*?)?C(\d*\.?\d+)/gm)) {
-    sizes.push(Number(match[2]));
+    const diameter = Number(match[2]);
+    if (!Number.isFinite(diameter)) throw new GerberError("A drill diameter is outside the numeric range. Export the drill file again.");
+    sizes.push(diameter);
     if (sizes.length >= maxTools) break;
   }
   // Without a declared unit, sizes below 0.1 can only be inches.
@@ -117,17 +97,15 @@ export function drillSizes(text: string): number[] {
   return sizes.filter((s) => s > 0).map((s) => round(s * scale, 4));
 }
 
-/** True for a drill file of holes without plating, by its name or its Gerber X2 file function. */
-export function unplated(name: string, text: string): boolean {
+function unplated(name: string, text: string): boolean {
   return /npth|non[-_ ]?plated|unplated/i.test(name) || /FileFunction,NonPlated/i.test(text.slice(0, 4096));
 }
 
 /**
- * Calls `each` with the start and the end of every command of a Gerber file in order: the extended commands between
- * percent signs, and the data commands up to and with their asterisk. Text that is neither is skipped. Each character
- * is read a fixed number of times, so the time grows with the length of the file and not faster.
+ * Calls `each` with the start and the end of every extended command (between percent signs) and data command (up to
+ * and with its asterisk). The time grows linearly with the length of the file.
  */
-export function gerberCommands(text: string, each: (start: number, end: number) => void) {
+function gerberCommands(text: string, each: (start: number, end: number) => void) {
   const n = text.length;
   let star = -1;
   let percent = -1;
@@ -159,11 +137,8 @@ export function gerberCommands(text: string, each: (start: number, end: number) 
   }
 }
 
-/**
- * The width of the thinnest line that a Gerber file draws, in millimetres; copper fills do not count. With a budget,
- * each command that the check reads takes one from the budget, and an empty budget gives a GerberError.
- */
-export function thinnestLine(text: string, conductorsOnly = true, budget?: CommandBudget): number | undefined {
+/** In millimetres; copper fills (regions) do not count. An empty budget gives a GerberError. */
+function thinnestLine(text: string, conductorsOnly: boolean, budget: CommandBudget): number | undefined {
   const units = /%MOIN\*%/.test(text) ? 25.4 : 1;
   const apertures = new Map<number, { diameter: number; conductor: boolean }>();
   let pendingFunction = "";
@@ -173,7 +148,7 @@ export function thinnestLine(text: string, conductorsOnly = true, budget?: Comma
   let lastOp = 2;
   const used = new Set<number>();
   gerberCommands(text, (start, end) => {
-    if (budget && --budget.left < 0)
+    if (--budget.left < 0)
       throw new GerberError(`The Gerber files have more than ${maxGerberCommands.toLocaleString("en")} commands together. Export the board again, or ask Summonmade for a quote.`);
     if (text.charCodeAt(start) === 37) {
       const command = text.slice(start, end).replace(/\s+/g, "");
@@ -192,8 +167,6 @@ export function thinnestLine(text: string, conductorsOnly = true, budget?: Comma
       }
       return;
     }
-    // One pass over a data command: whether it has D, G, X or Y (without them it changes nothing that the check
-    // reads), where its first and last characters other than spaces are, and whether spaces sit between them.
     let operation = false;
     let first = -1;
     let final = -1;
@@ -209,8 +182,6 @@ export function thinnestLine(text: string, conductorsOnly = true, budget?: Comma
       if (c === 68 || c === 71 || c === 88 || c === 89) operation = true;
     }
     if (!operation) return;
-    // The command without spaces is the text from `from` to the asterisk at `last` of `source`. Only a command with
-    // spaces inside is copied.
     let source = text;
     let from = first;
     let last = final;
@@ -246,7 +217,6 @@ export function thinnestLine(text: string, conductorsOnly = true, budget?: Comma
   return widths.length ? round(smallest(widths), 4) : undefined;
 }
 
-/** Tests the measures of a Gerber zip against the factory profile. */
 export function boardRules(measures: { copperLayers: number; sizeMm?: number[]; drills: DrillFile[]; layers: LayerFile[] }): BoardRuleResult {
   const out: BoardRuleResult = { problems: [], warnings: [], rules: [] };
   const ctx = context("pcb", { layers: measures.copperLayers || undefined });
@@ -273,32 +243,25 @@ export function boardRules(measures: { copperLayers: number; sizeMm?: number[]; 
       if (!ok) out.problems.push(`${ruleLine(small, `the board outline is only ${formatSize(size)}`)} Check the outline and its unit.`);
     }
   }
-  const plated: number[] = [];
-  const holes: number[] = [];
-  for (const file of measures.drills) {
-    const sizes = "text" in file ? drillSizes(file.text) : file.sizes;
-    const list = ("text" in file ? unplated(file.name, file.text) : file.unplated) ? holes : plated;
-    for (const size of sizes) list.push(size);
+  let plated = Infinity, holes = Infinity;
+  for (const drill of measures.drills) {
+    if (drill.unplated) holes = Math.min(holes, drill.minimum);
+    else plated = Math.min(plated, drill.minimum);
   }
-  if (plated.length || holes.length) out.smallestDrillMm = Math.min(smallest(plated), smallest(holes));
-  const drillRule = rule("pcb.hole.size", ctx);
-  if (plated.length && drillRule && typeof drillRule.min === "number") {
-    const low = smallest(plated);
-    const ok = low >= drillRule.min - 1e-6;
-    out.rules.push(finding(drillRule, ok ? "pass" : "fail", low));
-    if (!ok) out.problems.push(ruleLine(drillRule, `the smallest drill is ${formatSize(low)}`));
-  }
-  const npthRule = rule("pcb.hole.npth", ctx);
-  if (holes.length && npthRule && typeof npthRule.min === "number") {
-    const low = smallest(holes);
-    const ok = low >= npthRule.min - 1e-6;
-    out.rules.push(finding(npthRule, ok ? "pass" : "fail", low));
-    if (!ok) out.problems.push(ruleLine(npthRule, `the smallest hole without plating is ${formatSize(low)}`));
+  for (const [low, id, what] of [
+    [plated, "pcb.hole.size", "the smallest drill"],
+    [holes, "pcb.hole.npth", "the smallest hole without plating"],
+  ] as const) {
+    const r = rule(id, ctx);
+    if (!Number.isFinite(low) || typeof r?.min !== "number") continue;
+    const ok = low >= r.min - 1e-6;
+    out.rules.push(finding(r, ok ? "pass" : "fail", low));
+    if (!ok) out.problems.push(ruleLine(r, `${what} is ${formatSize(low)}`));
   }
   const lines = (layer: LayerFile["layer"]) =>
     measures.layers
       .filter((f) => f.layer === layer)
-      .map((f) => ("text" in f ? thinnestLine(f.text, layer === "copper") : f.thinnest))
+      .map((f) => f.thinnest)
       .filter((w): w is number => w !== undefined);
   for (const [layer, id, what] of [
     ["copper", "pcb.track.width", "the thinnest copper line"],

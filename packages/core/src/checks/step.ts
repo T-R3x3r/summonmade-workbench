@@ -1,12 +1,7 @@
 import type { FileCheck } from "./types";
 import { formatSize, round } from "./mesh";
 
-/**
- * STEP (ISO 10303-21): the header, the schema, the length unit and the solid bodies. For a single
- * part, the size comes from the vertices and the circles of its edges (the full extent of each
- * circle in its own plane). An assembly places its parts with transforms, so its size is not read.
- * A single part in an assembly with one component counts as a single part.
- */
+// An assembly places its parts with transforms, so only the size of a single part is read.
 
 const schemas: [RegExp, string][] = [
   [/AP242|MANAGED_MODEL_BASED_3D_ENGINEERING/i, "STEP AP242"],
@@ -17,18 +12,16 @@ const schemas: [RegExp, string][] = [
 const siPrefix: Record<string, number> = { ".MILLI.": 1, ".CENTI.": 10, ".DECI.": 100, $: 1000, ".KILO.": 1_000_000, ".MICRO.": 0.001 };
 const prefixName: Record<string, string> = { ".MILLI.": "mm", ".CENTI.": "cm", ".DECI.": "dm", $: "m", ".KILO.": "km", ".MICRO.": "µm" };
 
-/** The most points, directions, vertices, placements and circles that the size check reads from one STEP file. */
-export const maxStepEntities = 1_000_000;
+const maxStepEntities = 1_000_000;
 
-/** The longest argument list of a point, vertex, placement or circle that the size check reads; real ones have less than 200 characters. */
+/** Real argument lists of points, vertices, placements and circles have less than 200 characters. */
 const maxArguments = 4096;
 
 const numbers = (text: string) => (text.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:E[+-]?\d+)?/gi) ?? []).map(Number);
-/** The entity numbers that a text refers to; numbers with more than 15 digits are no real entities and are left out. */
+/** Numbers with more than 15 digits are no real entities. */
 const refs = (text: string) => [...text.matchAll(/#(\d+)/g)].map((m) => (m[1].length <= 15 ? Number(m[1]) : -1));
 
-/** The count of the matches of a global pattern, without a list of the matches. */
-function count(text: string, pattern: RegExp) {
+export function count(text: string, pattern: RegExp) {
   let found = 0;
   pattern.lastIndex = 0;
   while (pattern.exec(text)) found++;
@@ -63,8 +56,7 @@ export function checkStep(bytes: Uint8Array): FileCheck {
 
   const solids = count(text, /=\s*(MANIFOLD_SOLID_BREP|BREP_WITH_VOIDS)\s*\(/gi);
   const surfaces = count(text, /=\s*SHELL_BASED_SURFACE_MODEL\s*\(/gi);
-  // Some CAD programs (build123d, CadQuery) put a single part into an assembly with one component. A file with one
-  // body and at most one component is one part; more bodies or more components make an assembly.
+  // build123d and CadQuery put a single part into an assembly with one component.
   const occurrences = count(text, /=\s*NEXT_ASSEMBLY_USAGE_OCCURRENCE\s*\(/gi);
   const assembly = occurrences > 1 || (occurrences === 1 && solids + surfaces > 1);
   const problems: string[] = [];
@@ -74,10 +66,12 @@ export function checkStep(bytes: Uint8Array): FileCheck {
   let sizeMm: number[] | undefined;
   if (solids && !assembly) {
     const read = readGeometry(text);
+    if (read === "invalid") return fail("A STEP coordinate or radius is outside the numeric range. Check the dimensions and export the part again.");
     if (!read) warnings.push(`The file has more than ${maxStepEntities.toLocaleString("en")} points and circles. Summonmade does not read the size of so large a file, so a person checks the quote.`);
     else if (Number.isFinite(read.min[0])) sizeMm = [0, 1, 2].map((a) => round((read.max[a] - read.min[a]) * scale, 2));
   }
   if (assembly) warnings.push("The file is an assembly. Summonmade reads the size of single parts only, so a person checks the quote.");
+  if (sizeMm && !sizeMm.every(Number.isFinite)) return fail("The STEP dimensions are outside the numeric range. Check the units and export the part again.");
   if (sizeMm && Math.max(...sizeMm) > 5000)
     warnings.push(`The part is ${formatSize(sizeMm)}. Check the unit of the export.`);
   const bodies = solids || surfaces;
@@ -96,13 +90,9 @@ export function checkStep(bytes: Uint8Array): FileCheck {
   };
 }
 
-/**
- * The extent of the vertices and the circles of a STEP file, in the file's unit, or null when the file has more than
- * `maxStepEntities` of them. Each statement is read once: the scan goes from the head of an entity to its semicolon
- * and goes on after it, and the arguments of each entity are read when the entity is found.
- */
-function readGeometry(text: string): { min: number[]; max: number[] } | null {
-  // The points and directions (three numbers each) and the placements (the entity numbers of the location and the axis).
+/** In the unit of the file; null when the file has more than `maxStepEntities` entities. Each statement is read once. */
+function readGeometry(text: string): { min: number[]; max: number[] } | null | "invalid" {
+  // Three numbers per point or direction; the entity numbers of the location and the axis per placement.
   const coordinates: number[] = [];
   const placements: number[] = [];
   // Entity number → slot. An even slot 2i is point i; an odd slot 2j + 1 is the placement at placements[2j].
@@ -125,6 +115,7 @@ function readGeometry(text: string): { min: number[]; max: number[] } | null {
     const type = m[2].toUpperCase();
     if (type === "CARTESIAN_POINT" || type === "DIRECTION") {
       const v = numbers(args.slice(args.lastIndexOf("(")));
+      if (!v.every(Number.isFinite)) return "invalid";
       if (v.length >= 3) {
         slots.set(id, (coordinates.length / 3) * 2);
         coordinates.push(v[0], v[1], v[2]);
@@ -159,6 +150,7 @@ function readGeometry(text: string): { min: number[]; max: number[] } | null {
   }
   for (let c = 0; c < circles.length; c += 2) {
     const radius = circles[c + 1];
+    if (!Number.isFinite(radius)) return "invalid";
     const slot = slots.get(circles[c]);
     if (slot === undefined || slot % 2 === 0 || !radius) continue;
     const at = slot - 1;

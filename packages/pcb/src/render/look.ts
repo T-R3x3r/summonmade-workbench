@@ -1,36 +1,25 @@
-/**
- * The look image for agents: the PCB view of a board as one standalone SVG, with a numbered square
- * at the place of every finding and a list of the numbered findings next to the board. The look tool
- * renders it to PNG without a browser; the page renders the same SVG to PNG on a canvas.
- */
+import { finishNames } from "@summonmade/workbench-core/designs/protocol";
 import type { CheckRun, Finding } from "../checks/run";
-import type { CircuitJson } from "../model/types";
 import { buildNetIndex, ratsnest } from "../model/nets";
+import type { BoardLook, CircuitJson, FinishId } from "../model/types";
 import { buildScene, LAYER_GROUPS, type LayerGroup } from "./scene";
 import { boardColors, boardCss, mixHex, PCB_COLORS, pcbCss } from "./theme";
-import type { BoardLook } from "../model/types";
 
 export type LayerState = "show" | "dim" | "hide";
 
-export interface LookOptions {
+interface LookOptions {
   title: string;
   theme?: "light" | "dark";
   width?: number;
   layers?: Partial<Record<LayerGroup, LayerState>>;
-  /** The number of findings that the list shows; the board shows every number. */
   listLimit?: number;
-  /** The board options as colors: the header names them and the board takes the mask color. */
   board?: BoardLook;
-  /** "layers" draws copper in layer colors; "board" draws the top side in the colors of the real board. */
   colors?: "layers" | "board";
 }
 
-const FINISH_WORDS: Record<string, string> = { hasl: "HASL with lead", "hasl-lead-free": "lead-free HASL", enig: "ENIG" };
-
-/** The board options in words, for example "Green solder mask, white silkscreen, ENIG, 1.6 mm, 1 oz copper." */
-export function optionsText(b: BoardLook): string {
+function optionsText(b: BoardLook): string {
   const mask = b.maskName ?? "green";
-  return `${mask.charAt(0).toUpperCase()}${mask.slice(1)} solder mask, ${b.silk.toLowerCase() === "#161616" ? "black" : "white"} silkscreen, ${FINISH_WORDS[b.finishName ?? ""] ?? b.finish}, ${b.thickness} mm, ${b.copperOz ?? 1} oz copper.`;
+  return `${mask.charAt(0).toUpperCase()}${mask.slice(1)} solder mask, ${b.silk.toLowerCase() === "#161616" ? "black" : "white"} silkscreen, ${finishNames[b.finishName as FinishId] ?? b.finish}, ${b.thickness} mm, ${b.copperOz ?? 1} oz copper.`;
 }
 
 export const DEFAULT_LAYERS: Record<LayerGroup, LayerState> = {
@@ -50,7 +39,6 @@ export const DEFAULT_LAYERS: Record<LayerGroup, LayerState> = {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Breaks text into lines of at most `max` characters at spaces. */
 function wrap(text: string, max: number): string[] {
   const lines: string[] = [];
   let line = "";
@@ -144,7 +132,6 @@ export function buildLookSvg(cj: CircuitJson, run: CheckRun | undefined, opts: L
   const more = findings.length > shown.length ? `<text x="${listX}" y="${ly + 6}" fill="${c.text2}" font-size="20">${findings.length - shown.length} more in the JSON summary.</text>` : "";
   const summary = run ? `${errors} errors, ${warnings} warnings. Limits: ${run.limits.name}.` : "Checks did not run.";
   const optionLine = opts.board ? optionsText(opts.board) : "";
-  // The board takes a tint of the solder mask color in layer colors, and the full colors in board colors.
   const tint = opts.board && !real ? `.pcb .board-fill{fill:${mixHex(c.board, opts.board.mask, theme === "dark" ? 0.22 : 0.14)}}` : "";
   const realCss = real && opts.board ? boardCss(boardColors(opts.board), ".pcb", "top") : "";
   const font = '"Summonmade Sans", sans-serif';

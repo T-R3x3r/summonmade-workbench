@@ -21,7 +21,6 @@
     "autorouter"
   ],
   "exports": {
-    "./editor": "./src/editor/index.ts",
     "./editor/core": "./src/editor/core/index.ts",
     "./editor/react": "./src/editor/react.ts",
     "./*": "./src/*.ts"
@@ -30,11 +29,9 @@
     "src",
     "examples"
   ],
-  "scripts": {
-    "test": "node ../../scripts/test.mjs packages/pcb/test"
-  },
   "dependencies": {
     "@flatten-js/core": "^1.6.16",
+    "@summonmade/workbench-core": "0.1.5",
     "@tscircuit/capacity-autorouter": "^0.0.1169",
     "@tscircuit/checks": "^0.0.286",
     "@tscircuit/circuit-json-util": "^0.0.137",

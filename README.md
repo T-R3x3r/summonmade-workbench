@@ -35,14 +35,14 @@ This repository holds the open-source tools around Summonmade:
 | [`summonmade`](packages/cli) | The command-line tool. Sign in, upload files, get quotes and payment links, follow orders, and check files locally. Every operation of the [API](https://summonmade.com/openapi.json) has a command. |
 | `summonmade mcp` | A local [MCP](https://modelcontextprotocol.io) server for Claude Code, Codex, Cursor and other agents: local file checks plus one tool for each API operation. |
 | [Desktop app](apps/desktop) | The Workbench for Windows, macOS and Linux: open a folder, check every design file, and edit circuit boards in the PCB editor. |
-| [`@summonmade/workbench-core`](packages/core) | The file checks (STL, 3MF, STEP, DXF, Gerber, BOM, placement, PDF) and the standard factory profile with 211 manufacturing rules. |
+| [`@summonmade/workbench-core`](packages/core) | The file checks (STL, 3MF, STEP, DXF, Gerber, BOM, placement, PDF) and the standard factory profile. |
 | [`@summonmade/pcb`](packages/pcb) | The PCB editor, the board checks, KiCad import and the export of Gerber, drill, BOM, pick-and-place and KiCad files. |
 
 Why open source? The checks decide if the factory can make your part. You can read every rule, run every check on your own computer before you upload, and build your own tools on the same code that summonmade.com runs.
 
 ## Install
 
-The CLI needs [Node.js](https://nodejs.org) 20 or newer.
+The CLI needs [Node.js](https://nodejs.org) 22 or newer.
 
 ```sh
 npm install -g summonmade
@@ -142,32 +142,7 @@ ChatGPT, Claude on the web and other apps without a local process use the remote
 
 The remote server is in the [official MCP registry](https://registry.modelcontextprotocol.io/v0/servers?search=com.summonmade) as `com.summonmade/summonmade`. The local server is [listed on Glama](https://glama.ai/mcp/servers/T-R3x3r/summonmade-workbench): there you can browse the tools, see the quality score and try the server in the [MCP Inspector](https://glama.ai/mcp/inspector).
 
-### MCP tools
-
-| Local tools | |
-| --- | --- |
-| `list_design_files` | The design files in a folder. |
-| `check_files` | The upload checks of the factory on local files. |
-| `profile_rules` | The rules of the standard factory profile. |
-| `check_board_file`, `export_board_file` | Board checks and manufacturing files for a local board. |
-| `kicad_rules` | KiCad design rules (`.kicad_dru`) with the factory limits for a board. |
-| `kicad_erc`, `kicad_drc` | The checks of KiCad, when KiCad is installed. |
-
-The platform tools cover orders, files, quotes, payments, designs, boards, API keys and webhooks: `create_order`, `upload_file`, `submit_order`, `get_order`, `pay_order` and 38 more. The [full list](docs/mcp.md) has every tool.
-
-## CLI commands
-
-| Group | Commands |
-| --- | --- |
-| Sign-in | `login`, `logout`, `whoami`, `signup`, `claim`, `claim verify`, `account` |
-| Orders | `catalog`, `orders list/create/get/update/submit/cancel/message/wait`, `quote`, `pay`, `files upload/download/delete`, `guide get/set` |
-| Designs | `designs list/create/get/update/delete/undo/redo/order/picture`, `parts set/remove/mesh/picture`, `boards set/get/edit/check/look` |
-| Keys and webhooks | `keys list/create/delete`, `webhooks list/create/delete` |
-| Local | `check`, `files list`, `profile`, `board check`, `board export`, `kicad rules`, `kicad erc`, `kicad drc` |
-| Agents | `mcp` |
-| API | `api`, `operations` |
-
-The [CLI reference](docs/cli.md) has every command and flag.
+The local tools check files and boards on your computer and need no account. The platform tools cover orders, files, quotes, payments, designs, boards, API keys and webhooks. [docs/mcp.md](docs/mcp.md) lists every tool, and [docs/cli.md](docs/cli.md) every command and flag.
 
 ## GitHub Action
 
@@ -182,7 +157,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: T-R3x3r/summonmade-workbench@main
         with:
           path: .           # the folder with the design files

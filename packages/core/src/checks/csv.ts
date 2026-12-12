@@ -1,33 +1,20 @@
 import type { FileCheck } from "./types";
 
-/**
- * BOM and placement files for circuit board assembly. The delimiter (comma, semicolon or tab) and
- * the header row are found in the file; the column names of KiCad, Altium, Eagle and the common
- * assembly formats are known under several spellings. A placement file has designators and
- * X and Y positions; a BOM has designators and a value, footprint or part number.
- */
+const maxCsvRows = 100_000;
 
-/** The most rows that a BOM or placement file can have. */
-export const maxCsvRows = 100_000;
+/** In all rows together. */
+const maxCsvFields = 1_000_000;
 
-/** The most fields that a BOM or placement file can have, in all rows together. */
-export const maxCsvFields = 1_000_000;
-
-/** The largest BOM or placement file; a file with 100,000 parts is less than 16 MB. */
-export const maxCsvBytes = 16 * 1024 * 1024;
+/** A file with 100,000 parts is less than 16 MB. */
+const maxCsvBytes = 16 * 1024 * 1024;
 
 export class CsvError extends Error {}
 
-/**
- * Splits CSV text into rows of fields, with quoted fields and doubled quotes. A field is cut out of the text in
- * pieces at its quotes, never built one character at a time, so the time and the memory grow with the length of
- * the text. More than `maxCsvRows` rows or `maxCsvFields` fields give a CsvError.
- */
+/** A field is cut out of the text in pieces at its quotes, never built one character at a time. */
 export function parseCsv(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let fields = 0;
-  // The pieces of the current field, the start of its current run of plain characters, and whether it is only spaces so far.
   let pieces: string[] = [];
   let run = 0;
   let blank = true;
@@ -108,15 +95,12 @@ const aliases = {
 } as const;
 type Column = keyof typeof aliases;
 
-/**
- * A part number column with a catalog name in front, such as "Mfr Part #" or "<Catalog> Part Number":
- * a header that ends with "part", "partnumber" or "partno" after at least one other letter.
- */
+/** A part number column with a catalog name in front, such as "Mfr Part #" or "<Catalog> Part Number". */
 const namedPartColumn = /^[a-z0-9]+(part|partnumber|partno)$/;
 
 function columnsOf(header: string[]) {
   const found: Partial<Record<Column, number>> = {};
-  // A column name is short; a longer field is no column name and is not normalized.
+  // A long field is no column name and is not normalized.
   const normalized = header.map((h) => (h.length <= 256 ? normalize(h) : ""));
   for (const [column, names] of Object.entries(aliases) as [Column, readonly string[]][]) {
     // A known name wins over a part number column with a catalog name in front.
@@ -129,28 +113,21 @@ function columnsOf(header: string[]) {
 
 type Columns = Partial<Record<Column, number>>;
 
-/** A cell of a row in a known column; "" when the file has no such column. */
 const cellOf = (columns: Columns, row: string[], column: Column) => (columns[column] === undefined ? "" : (row[columns[column]!] ?? ""));
 
-/** A CSV table: every row, and the header row with the known columns and the rows after it. */
 interface CsvTable {
   rows: string[][];
-  /** The first row with a designator column and one more known column; undefined when the first 15 rows have none. */
+  /** The first row with a designator column and one more known column, in the first 15 rows. */
   header?: string[];
   columns: Columns;
   data: string[][];
 }
 
-/**
- * Reads a BOM or placement file: the delimiter (comma, semicolon or tab) is the one that the first
- * lines use most, and the header is the first row with known columns. A file that is too large or
- * has too many rows or fields gives a CsvError.
- */
+/** The delimiter is the one that the first lines use most. */
 function readTable(bytes: Uint8Array): CsvTable {
   if (bytes.length > maxCsvBytes)
     throw new CsvError(`The file is larger than ${maxCsvBytes / 1024 / 1024} MB. A BOM or placement file has one row for each part; upload only that table.`);
   const text = new TextDecoder().decode(bytes).replace(/^﻿/, "");
-  // The first 64 KB hold the first lines of a real file.
   const firstLines = text.slice(0, 64 * 1024).split(/\r?\n/, 12).join("\n");
   const uses = (delimiter: string) => {
     let found = 0;
@@ -168,23 +145,19 @@ function readTable(bytes: Uint8Array): CsvTable {
   return { rows, columns: {}, data: [] };
 }
 
-/** A line of a BOM, read as the check reads the file. */
-export interface BomLine {
+interface BomLine {
   designators: string[];
   value: string;
   footprint: string;
   partNumber: string;
   ratedVoltage: string;
-  /** Every cell of the line by the title of its column. */
+  /** By the title of the column. */
   cells: Record<string, string>;
 }
 
 const tooManyComponents = `The BOM names more than ${maxCsvRows.toLocaleString("en")} components. A BOM has one designator for each part on one board.`;
 
-/**
- * The lines of a BOM; none when the file has no header row. A file that the check refuses for its
- * size, or that names more than `maxCsvRows` designators, gives a CsvError.
- */
+/** None when the file has no header row. */
 export function readBom(bytes: Uint8Array): BomLine[] {
   const { header, columns, data } = readTable(bytes);
   if (!header) return [];
@@ -203,7 +176,7 @@ export function readBom(bytes: Uint8Array): BomLine[] {
   });
 }
 
-/** A position such as "12.5", "12.5mm" or "500mil", in millimetres; NaN when it is not a number. */
+/** "12.5", "12.5mm" or "500mil" in millimetres; NaN when it is not a number. */
 function millimetres(value: string) {
   const match = /^\s*([+-]?\d+(?:[.,]\d+)?)\s*(mm|mil|in)?\s*$/i.exec(value);
   if (!match) return NaN;
@@ -212,7 +185,7 @@ function millimetres(value: string) {
   return unit === "mil" ? n * 0.0254 : unit === "in" ? n * 25.4 : n;
 }
 
-/** The pieces of one BOM cell, such as "R1, R2, R5-R7": a range has a prefix and its first and last number. */
+/** The pieces of a BOM cell such as "R1, R2, R5-R7". */
 function* designatorPieces(cell: string): Generator<{ name: string } | { prefix: string; first: number; last: number }> {
   for (const part of cell.matchAll(/[^\s,;]+/g)) {
     const range = /^([A-Za-z_]+)(\d+)-\1?(\d+)$/.exec(part[0]);
@@ -222,14 +195,13 @@ function* designatorPieces(cell: string): Generator<{ name: string } | { prefix:
   }
 }
 
-/** The count of the designators in one BOM cell, such as "R1, R2, R5-R7" (5), without a list of them. */
+/** Counts without a list, so a range cannot make a long list. */
 function designatorCount(cell: string) {
   let count = 0;
   for (const piece of designatorPieces(cell)) count += "name" in piece ? 1 : piece.last - piece.first + 1;
   return count;
 }
 
-/** The designators in one BOM cell: "R1, R2, R5-R7" gives R1, R2, R5, R6 and R7. */
 function designatorsOf(cell: string): string[] {
   const found: string[] = [];
   for (const piece of designatorPieces(cell)) {

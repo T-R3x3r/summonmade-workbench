@@ -1,32 +1,20 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
 
-/**
- * The window chrome of the app: the theme setting and the window buttons of the app's own title
- * bar. Windows and Linux windows have no native title bar; the top bar of the app is the title bar,
- * with minimize, maximize and close buttons at the right. macOS keeps the native traffic lights,
- * which sit inside the top bar at the left.
- */
-
-export type System = "windows" | "macos" | "linux";
-
-export function systemOf(userAgent = navigator.userAgent): System {
-  if (/Windows/i.test(userAgent)) return "windows";
-  if (/Mac OS X|Macintosh/i.test(userAgent)) return "macos";
+export function systemOf(): "windows" | "macos" | "linux" {
+  if (/Windows/i.test(navigator.userAgent)) return "windows";
+  if (/Mac OS X|Macintosh/i.test(navigator.userAgent)) return "macos";
   return "linux";
 }
 
-export type ThemeSetting = "light" | "dark" | "system";
-export type Theme = "light" | "dark";
+type ThemeSetting = "light" | "dark" | "system";
+type Theme = "light" | "dark";
 
 const THEME_KEY = "summonmade.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/**
- * The saved theme setting. Until the person chooses one, the app keeps the theme that the page set
- * on the root element (data-theme="dark"), else the light theme.
- */
-export function readThemeSetting(): ThemeSetting {
+/** Until the person chooses a theme, the theme that the page set on the root element counts. */
+function readThemeSetting(): ThemeSetting {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === "light" || saved === "dark" || saved === "system") return saved;
@@ -38,14 +26,13 @@ export function readThemeSetting(): ThemeSetting {
 
 const resolve = (setting: ThemeSetting): Theme => (setting === "system" ? (matchMedia(DARK_QUERY).matches ? "dark" : "light") : setting);
 
-/** Sets the theme on the root element, so that the first paint has the right colors. */
+/** Call before the first paint, so that it has the right colors. */
 export function applyTheme(setting: ThemeSetting = readThemeSetting()): Theme {
   const theme = resolve(setting);
   document.documentElement.dataset.theme = theme;
   return theme;
 }
 
-/** The theme setting, a function that saves a new setting, and the theme that the setting gives now. */
 export function useThemeSetting(): [ThemeSetting, (setting: ThemeSetting) => void, Theme] {
   const [setting, setSetting] = useState(readThemeSetting);
   const [theme, setTheme] = useState(() => resolve(setting));
@@ -80,11 +67,6 @@ export function ThemeSelect({ setting, onChange }: { setting: ThemeSetting; onCh
 
 const icon = { width: 10, height: 10, viewBox: "0 0 10 10", "aria-hidden": true, focusable: false } as const;
 
-/**
- * Minimize, maximize or restore, and close, in the style of Windows. On Windows 11 a native area
- * over the maximize button (id "window-maximize") opens the snap layouts flyout on hover and
- * handles the mouse click; the click handler serves the keyboard and the other systems.
- */
 export function WindowButtons() {
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {

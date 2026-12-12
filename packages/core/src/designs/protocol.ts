@@ -1,26 +1,11 @@
-/**
- * The contract of cloud designs: what the server keeps for a design, what the live connection
- * sends, and the modeling API that scripts use. The Summonmade server, the MCP tools and the
- * designer view all build on these types, so they cannot drift apart.
- *
- * A design is one product in the account, such as a stainless-steel mug or a desk lamp. It has
- * parts; each part is made by one process from one material, and its geometry comes from a short
- * script that the AI writes (see `modelingApi`). The server runs the script, keeps the mesh, checks
- * the part, renders a picture of it and tells every open view at once.
- */
-
-/** The manufacturing processes; the same names as the orders API. */
 export type Process = "pcb" | "pcb-assembly" | "3d-print" | "cnc" | "sheet-metal";
 
 export type CheckStatus = "pass" | "warn" | "fail";
 
-/** One check of a part or of the design, in the same spirit as the Workbench checks. */
 export interface DesignCheck {
-  /** For example "mesh.closed", "model.size", "fit.collision". */
   id: string;
   title: string;
   status: CheckStatus;
-  /** One short sentence that says what was found. */
   summary: string;
   /** The part, or null for a check of the design. */
   part: string | null;
@@ -30,13 +15,13 @@ export interface PartMesh {
   /** Increases with each change of the part's geometry; viewers fetch the mesh by it. */
   version: number;
   triangles: number;
-  /** Size of the bounding box in millimeters: x, y, z. */
+  /** Millimeters. */
   size: [number, number, number];
   /** The lowest corner of the bounding box in the part's own coordinates. */
   min: [number, number, number];
-  /** Volume in cubic millimeters. */
+  /** Cubic millimeters. */
   volume: number;
-  /** Surface area in square millimeters. */
+  /** Square millimeters. */
   area: number;
 }
 
@@ -65,28 +50,28 @@ export interface Part {
   board?: PartBoard;
 }
 
-/** Solder mask colors, silkscreen colors and surface finishes of the factory profile. */
+/** Options of the factory profile. */
 export const maskColors = ["green", "purple", "red", "yellow", "blue", "white", "black"] as const;
 export const silkscreenColors = ["white", "black"] as const;
 export const surfaceFinishes = ["hasl-lead-free", "hasl", "enig", "osp"] as const;
 export type MaskColor = (typeof maskColors)[number];
 export type SilkscreenColor = (typeof silkscreenColors)[number];
-export type SurfaceFinish = (typeof surfaceFinishes)[number];
+type SurfaceFinish = (typeof surfaceFinishes)[number];
+export const finishNames: Record<SurfaceFinish, string> = { "hasl-lead-free": "HASL lead-free", hasl: "HASL with lead", enig: "ENIG", osp: "OSP" };
 
-/** How the factory makes a board. Each value must be an option of the factory profile for the board. */
+/** Each value must be an option of the factory profile for the board. */
 export interface BoardOptions {
   maskColor: MaskColor;
   silkscreen: SilkscreenColor;
   finish: SurfaceFinish;
-  /** Board thickness in millimeters. */
+  /** Millimeters. */
   thickness: number;
-  /** Copper weight of the outer layers, in ounces per square foot. */
+  /** The outer layers, in ounces per square foot. */
   copperOz: number;
 }
 
 export const defaultBoardOptions: BoardOptions = { maskColor: "green", silkscreen: "white", finish: "hasl-lead-free", thickness: 1.6, copperOz: 1 };
 
-/** The display colors of the solder masks, for the 3D view and the pictures. */
 export const maskDisplayColors: Record<MaskColor, string> = {
   green: "#1f6b40",
   purple: "#4b2a68",
@@ -97,10 +82,7 @@ export const maskDisplayColors: Record<MaskColor, string> = {
   black: "#1a1a1a",
 };
 
-/**
- * The circuit board of a part. The board itself (Circuit JSON, options and check findings) is a file
- * on the server under a version that never repeats, like a mesh; the part holds what a list shows.
- */
+/** The board itself is a file on the server under a version that never repeats; the part holds what a list shows. */
 export interface PartBoard {
   /** Increases with each change of the board; views fetch the board file by it. */
   version: number;
@@ -109,19 +91,18 @@ export interface PartBoard {
   /** Edits since the code ran or the project was imported: moves, turns, traces, autorouting. */
   edits: number;
   options: BoardOptions;
-  /** Width and height of the outline in millimeters. */
+  /** Millimeters. */
   size: [number, number];
   layers: number;
   components: number;
   nets: number;
   /** Connections that still need copper. */
   openConnections: number;
-  /** The findings of the checks against the factory profile. */
   findings: { errors: number; warnings: number };
 }
 
-/** One finding of the board checks, with its number on the look image and in the editor. */
 export interface BoardFinding {
+  /** The number on the look image and in the editor. */
   n: number;
   severity: "error" | "warning" | "note";
   /** The kind of check, such as "trace_width", "clearance" or "connectivity". */
@@ -129,17 +110,15 @@ export interface BoardFinding {
   /** The rule of the factory profile behind the check, such as "pcb.track.width", or null. */
   profileRule: string | null;
   message: string;
-  /** Where the finding is on the board, in millimeters (y up), or null. */
+  /** Millimeters, y up. */
   at: [number, number] | null;
   /** The Circuit JSON elements of the finding. */
   ids: string[];
 }
 
-/** The board file of a version: what the designer view and the editor load. */
 export interface BoardFile {
   format: "summonmade.board/1";
   version: number;
-  /** The Circuit JSON of the board. */
   circuitJson: unknown[];
   options: BoardOptions;
   findings: BoardFinding[];
@@ -147,7 +126,6 @@ export interface BoardFile {
   limits: string;
 }
 
-/** One line of the design's activity, newest last. */
 export interface DesignActivity {
   at: string;
   /** "person", an AI app's name, or "Summonmade". */
@@ -182,12 +160,7 @@ export interface DesignSummary {
   updatedAt: string;
 }
 
-/**
- * The live connection: GET /api/v1/designs/{id}/live with a WebSocket upgrade, authorized by the
- * website's session cookie or by `?ticket=` from the open_designer tool. The server sends the design
- * when the connection opens and after every change; the view fetches a changed mesh from
- * GET /api/v1/designs/{id}/parts/{part}/mesh?v={version} (binary STL), with the same ticket.
- */
+/** Messages of the WebSocket at /api/v1/designs/{id}/live: the design when the connection opens and after every change. */
 export type LiveMessage =
   | { type: "design"; design: Design }
   | { type: "activity"; activity: DesignActivity }
@@ -195,19 +168,14 @@ export type LiveMessage =
 
 export type ViewerMessage = { type: "ping" };
 
-/** What the open_designer tool hands the view, out of the model's sight, in `_meta.open`. */
+/** The open_designer tool hands the view this pass out of the model's sight, in `_meta.open`. */
 export interface DesignerPass {
   design: string;
   ticket: string;
-  /** When the ticket stops working for new connections and downloads (ISO 8601). An open live connection stays open. */
+  /** ISO 8601; an open live connection stays open after this time. */
   expiresAt?: string;
 }
 
-/**
- * The modeling API of part scripts. The script is the body of a function and returns one solid.
- * All sizes are millimeters, all angles degrees. Every call is checked; a mistake throws with a
- * message that names the call.
- */
 export const modelingApi = `Scripts build one part and return it. Units are millimeters and degrees. Z points up.
 
 Solids:
@@ -270,14 +238,12 @@ Example, the base of an enclosure with screw bosses:
   for (const [x, y] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) shell = shell.add(boss.translate(x * (w / 2 - 7), y * (d / 2 - 7), 0));
   return shell;`;
 
-/** A part's colors in the isometric pictures: the top face lightest, the left face middle, the right face darkest. */
 export interface Palette {
   top: string;
   left: string;
   right: string;
 }
 
-/** The colors of real materials, in the brand's drawings. */
 const materialPalettes: [RegExp, Palette][] = [
   [/black.*anodi[sz]ed|anodi[sz]ed.*black/, { top: "#55575c", left: "#3b3d41", right: "#2a2c2f" }],
   [/powder ?coat.*black|black/, { top: "#4d4d50", left: "#363638", right: "#262628" }],
@@ -296,7 +262,6 @@ const neutralPalette: Palette = { top: "#e4e4e1", left: "#c6c6c2", right: "#9f9f
 
 const hex = (rgb: number[]) => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
 
-/** The palette of a part: from its display color when it has one, else from its material and finish. */
 export function partPalette(part: Pick<Part, "material" | "finish" | "color">): Palette {
   const color = /^#?([0-9a-f]{6})$/i.exec(part.color.trim())?.[1];
   if (color) {
@@ -306,19 +271,3 @@ export function partPalette(part: Pick<Part, "material" | "finish" | "color">): 
   const names = `${part.finish} ${part.material}`.toLowerCase();
   return materialPalettes.find(([pattern]) => pattern.test(names))?.[1] ?? neutralPalette;
 }
-
-/**
- * The addresses of a design for a view, relative to the site. A view inside a chat has no cookies:
- * it adds the ticket from its DesignerPass. The mesh address takes the part's mesh version, so a
- * cached mesh never goes stale.
- */
-export const designPaths = {
-  live: (design: string, ticket?: string) => `/api/v1/designs/${design}/live${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ""}`,
-  mesh: (design: string, part: string, version: number, ticket?: string) =>
-    `/api/v1/designs/${design}/parts/${part}/mesh?v=${version}${ticket ? `&ticket=${encodeURIComponent(ticket)}` : ""}`,
-  partPicture: (design: string, part: string, ticket?: string) =>
-    `/api/v1/designs/${design}/parts/${part}/picture${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ""}`,
-  designPicture: (design: string, ticket?: string) => `/api/v1/designs/${design}/picture${ticket ? `?ticket=${encodeURIComponent(ticket)}` : ""}`,
-  board: (design: string, part: string, version: number, ticket?: string) =>
-    `/api/v1/designs/${design}/parts/${part}/board?v=${version}${ticket ? `&ticket=${encodeURIComponent(ticket)}` : ""}`,
-};

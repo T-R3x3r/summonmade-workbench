@@ -33,9 +33,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
-      - name: Smoke test of the built CLI and MCP server
-        run: node packages/cli/scripts/smoke.mjs
       - name: Docs match the code
         run: node scripts/docs.mjs --check
       - name: CLAUDE.md is a copy of AGENTS.md
@@ -98,8 +95,6 @@ jobs:
       - run: npm ci
       - name: Build the app and the installers (unsigned)
         run: npm run tauri --workspace summonmade-desktop -- build ${{ matrix.args }}
-      - name: Rust tests
-        run: cargo test --release --manifest-path apps/desktop/src-tauri/Cargo.toml
       - uses: actions/upload-artifact@v7
         with:
           name: summonmade-workbench-${{ matrix.name }}

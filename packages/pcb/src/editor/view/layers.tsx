@@ -1,8 +1,3 @@
-/**
- * The layer list of the PCB view: show, dim or hide each layer group, the active copper layer for
- * routing, the ratsnest and check numbers, and the colors of the view (layer colors or the colors
- * of the real board).
- */
 import { DEFAULT_LAYERS } from "../../render/look";
 import type { LayerGroup } from "../../render/scene";
 import { boardColors, PCB_COLORS, type PcbColors } from "../../render/theme";

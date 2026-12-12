@@ -1,20 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checkFile } from "@summonmade/workbench-core/checks";
 import { finishOfKicad, KICAD_RULES_MARK, kicadRules } from "@summonmade/workbench-core/checks/kicad-rules";
 import type { FileCheck } from "@summonmade/workbench-core/checks/types";
 import { PROCESSES, profile, context as profileContext, profileLabel, type ProcessId, type Rule } from "@summonmade/workbench-core/profile";
+import { UsageError } from "./args";
 
-/**
- * The local tools of the Workbench, for the CLI and the MCP server: file checks against the standard
- * factory profile, the rules of the profile, board checks and board files, KiCad design rules from the
- * profile, and KiCad ERC and DRC through kicad-cli. Nothing here needs an account or the network.
- */
-
-/** File types that the Workbench checks or opens. */
-export const DESIGN_EXTENSIONS = [".stl", ".3mf", ".step", ".stp", ".dxf", ".zip", ".csv", ".pdf", ".kicad_pcb", ".kicad_sch", ".json"];
 const SKIP_FOLDERS = new Set(["node_modules", ".git", "dist", "build", ".cache", "target"]);
 
 export interface DesignFile {
@@ -39,8 +32,15 @@ function kindOf(name: string): DesignFile["kind"] | undefined {
   return undefined;
 }
 
-/** The design files in a folder and its subfolders (at most `limit` files). */
-export function designFiles(folder: string, limit = 500): DesignFile[] {
+export function readDesignFile(path: string) {
+  const stat = statSync(path, { throwIfNoEntry: false });
+  if (!stat?.isFile()) throw new UsageError(`${path} is not a file. Choose a design file.`);
+  if (stat.size > 50 * 1024 * 1024) throw new Error(`${path} exceeds the 50 MB upload limit. Export a smaller file.`);
+  return readFileSync(path);
+}
+
+export function designFiles(folder: string): DesignFile[] {
+  const limit = 500;
   const found: DesignFile[] = [];
   const walk = (dir: string, depth: number) => {
     if (found.length >= limit || depth > 6) return;
@@ -55,7 +55,7 @@ export function designFiles(folder: string, limit = 500): DesignFile[] {
       const path = join(dir, entry);
       let stats;
       try {
-        stats = statSync(path);
+        stats = lstatSync(path);
       } catch {
         continue;
       }
@@ -63,21 +63,16 @@ export function designFiles(folder: string, limit = 500): DesignFile[] {
         if (!SKIP_FOLDERS.has(entry) && !entry.startsWith(".")) walk(path, depth + 1);
         continue;
       }
+      if (!stats.isFile()) continue;
       const kind = kindOf(entry);
-      if (kind) found.push({ path: relative(folder, path).replace(/\\/g, "/"), name: entry, kind, bytes: stats.size });
+      if (kind) found.push({ path: relative(folder, path).split(sep).join("/"), name: entry, kind, bytes: stats.size });
     }
   };
   walk(resolve(folder), 0);
   return found;
 }
 
-export interface CheckedFile {
-  path: string;
-  check: FileCheck;
-}
-
-/** Checks files against the standard factory profile; a folder gives its design files. */
-export async function checkPaths(paths: string[]): Promise<CheckedFile[]> {
+export async function checkPaths(paths: string[]): Promise<{ path: string; check: FileCheck }[]> {
   const files: string[] = [];
   for (const path of paths) {
     if (!existsSync(path)) throw new Error(`${path} does not exist.`);
@@ -85,23 +80,21 @@ export async function checkPaths(paths: string[]): Promise<CheckedFile[]> {
       files.push(...designFiles(path).filter((f) => ["mesh", "step", "dxf", "gerber", "bom", "pdf"].includes(f.kind)).map((f) => join(path, f.path)));
     else files.push(path);
   }
-  const out: CheckedFile[] = [];
-  for (const file of files) out.push({ path: file.replace(/\\/g, "/"), check: await checkFile(basename(file), new Uint8Array(readFileSync(file))) });
+  const out: { path: string; check: FileCheck }[] = [];
+  for (const file of files) out.push({ path: file.split(sep).join("/"), check: await checkFile(basename(file), readDesignFile(file)) });
   return out;
 }
 
-/** Rules of the standard factory profile; a query matches the start of the id or words of the title. */
 export function profileRules(query = "", process?: string): Rule[] {
   if (process && !PROCESSES.includes(process as ProcessId)) throw new Error(`Unknown process ${process}. The processes: ${PROCESSES.join(", ")}.`);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return profile.rules.filter(
-    (r) => (!process || r.process === process) && words.every((w) => r.id.toLowerCase().startsWith(w) || r.id.toLowerCase().includes(w) || r.title.toLowerCase().includes(w)),
+    (r) => (!process || r.process === process) && words.every((w) => r.id.toLowerCase().includes(w) || r.title.toLowerCase().includes(w)),
   );
 }
 
 export const profileInfo = () => ({ id: profile.id, title: profile.title, version: profile.version, label: profileLabel, rules: profile.rules.length, processes: PROCESSES });
 
-/** The text of a rule's value: "min 0.1 mm", "max 500 × 400 mm", "options: green, black". */
 export function ruleValue(r: Rule): string {
   const unit = r.unit ? ` ${r.unit}` : "";
   const size = (v: unknown) => (Array.isArray(v) ? (v as unknown[]).map((x) => (Array.isArray(x) ? (x as unknown[]).join(" × ") : String(x))).join(" × ") : String(v));
@@ -115,7 +108,6 @@ export function ruleValue(r: Rule): string {
   return parts.join(", ") || (r.table ? "table" : "-");
 }
 
-/** The conditions of a rule variant: "copperOz ≤ 1, layers ≤ 2", or "" for a rule without conditions. */
 export function ruleWhen(r: Rule): string {
   return Object.entries(r.when ?? {})
     .map(([key, c]) => {
@@ -129,17 +121,26 @@ export function ruleWhen(r: Rule): string {
     .join(", ");
 }
 
-async function loadBoard(path: string) {
-  const { boardFromText } = await import("@summonmade/pcb/io/board-file");
-  const text = readFileSync(path, "utf8");
+export function kicadProject(path: string) {
+  if (statSync(path).isDirectory()) {
+    const found = readdirSync(path, { withFileTypes: true }).find((entry) => entry.isFile() && /\.kicad_pcb$/i.test(entry.name));
+    if (!found) throw new UsageError(`${path} has no .kicad_pcb file.`);
+    path = join(path, found.name);
+  }
+  if (!/\.kicad_pcb$/i.test(path)) throw new UsageError("Choose a .kicad_pcb board or a KiCad project folder.");
   const sibling = (ext: string) => {
     const file = path.replace(/\.kicad_pcb$/i, ext);
-    return file !== path && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+    return lstatSync(file, { throwIfNoEntry: false })?.isFile() ? readDesignFile(file).toString() : undefined;
   };
-  return boardFromText(basename(path), text, { sch: sibling(".kicad_sch"), pro: sibling(".kicad_pro") });
+  return { pcb: readDesignFile(path).toString(), sch: sibling(".kicad_sch"), pro: sibling(".kicad_pro") };
 }
 
-/** The rule checks of a board against the standard factory profile. */
+async function loadBoard(path: string) {
+  const { boardFromText } = await import("@summonmade/pcb/io/board-file");
+  const { pcb, sch, pro } = /\.kicad_pcb$/i.test(path) ? kicadProject(path) : { pcb: readDesignFile(path).toString() };
+  return boardFromText(basename(path), pcb, { sch, pro });
+}
+
 export async function checkBoard(path: string) {
   const board = await loadBoard(path);
   const { runChecks } = await import("@summonmade/pcb/checks/run");
@@ -158,10 +159,8 @@ export async function checkBoard(path: string) {
   };
 }
 
-/** The name of a board file without the board extensions: "led.board.json" gives "led". */
-export const boardStem = (path: string) => basename(path).replace(/.(board.json|circuit.json|kicad_pcb|json)$/i, "");
+const boardStem = (path: string) => basename(path).replace(/\.(board\.json|circuit\.json|kicad_pcb|json)$/i, "");
 
-/** Gerber and drill files, BOM, pick and place, KiCad files and Circuit JSON of a board, in a folder. */
 export async function exportBoard(path: string, outDir?: string) {
   const board = await loadBoard(path);
   const stem = boardStem(path);
@@ -177,22 +176,17 @@ export async function exportBoard(path: string, outDir?: string) {
   const gerbers = result.files.filter((f) => f.name.startsWith("gerber/")).map((f) => ({ name: f.name.slice("gerber/".length), content: f.content }));
   if (gerbers.length) writeFileSync(join(out, `${stem}-gerber.zip`), zip(gerbers));
   return {
-    folder: out.replace(/\\/g, "/"),
+    folder: out.split(sep).join("/"),
     files: [...result.files.map((f) => f.name), ...(gerbers.length ? [`${stem}-gerber.zip`] : [])],
     steps: result.steps,
   };
 }
 
-/**
- * Writes a KiCad custom design rules file with the limits of the standard factory profile for a
- * .kicad_pcb board: <board>.kicad_dru next to the board by default, which KiCad reads. A rules file
- * that the Workbench did not write stays unless `force` is true.
- */
 export async function writeKicadRules(board: string, out?: string, force = false) {
   if (!/\.kicad_pcb$/i.test(board)) throw new Error(`${board} is not a KiCad board. Name a .kicad_pcb file.`);
   if (!existsSync(board)) throw new Error(`${board} does not exist.`);
   const { readKicadBoardFacts } = await import("@summonmade/pcb/kicad/footprints");
-  const facts = readKicadBoardFacts(readFileSync(board, "utf8"));
+  const facts = readKicadBoardFacts(readDesignFile(board).toString());
   const known = { layers: facts.copperLayers, copperOz: facts.copperOz, thicknessMm: facts.thickness, finish: finishOfKicad(facts.finish) };
   const used = profileContext("pcb", known);
   const text = kicadRules(known);
@@ -201,14 +195,22 @@ export async function writeKicadRules(board: string, out?: string, force = false
     throw new Error(`${file} holds design rules that the Workbench did not write. Give --force to replace them, or --out for another file.`);
   writeFileSync(file, text);
   const context = { layers: used.layers, copperOz: used.copperOz, thicknessMm: used.thicknessMm, finish: used.finish };
-  return { file: file.replace(/\\/g, "/"), profile: profileLabel, context, rules: (text.match(/^\(rule /gm) ?? []).length };
+  return { file: file.split(sep).join("/"), profile: profileLabel, context, rules: (text.match(/^\(rule /gm) ?? []).length };
 }
 
-/** kicad-cli: KICAD_CLI, else kicad-cli on the PATH, else the usual install folders. */
-export function kicadCli(): string | undefined {
-  if (process.env.KICAD_CLI) return process.env.KICAD_CLI;
-  const onPath = spawnSync(process.platform === "win32" ? "where" : "which", ["kicad-cli"], { encoding: "utf8" });
-  if (onPath.status === 0 && onPath.stdout.trim()) return onPath.stdout.trim().split(/\r?\n/)[0];
+/** Only absolute folders of PATH: Windows looks in the current folder first, where a project could plant a program. */
+function kicadCli(): string | undefined {
+  if (process.env.KICAD_CLI) {
+    if (!isAbsolute(process.env.KICAD_CLI)) throw new Error("Set KICAD_CLI to the full path of kicad-cli.");
+    return process.env.KICAD_CLI;
+  }
+  const name = process.platform === "win32" ? "kicad-cli.exe" : "kicad-cli";
+  const onPath = (process.env.PATH ?? "")
+    .split(delimiter)
+    .filter((folder) => isAbsolute(folder))
+    .map((folder) => join(folder, name))
+    .find((file) => existsSync(file));
+  if (onPath) return onPath;
   const candidates =
     process.platform === "win32"
       ? ["10.0", "9.0", "8.0"].map((v) => `C:\\Program Files\\KiCad\\${v}\\bin\\kicad-cli.exe`)
@@ -218,42 +220,40 @@ export function kicadCli(): string | undefined {
   return candidates.find((c) => existsSync(c));
 }
 
-export interface KicadViolation {
-  severity: string;
-  type: string;
-  description: string;
-  items: string[];
-}
-
 /**
- * The arguments of kicad-cli for a check. `drcHelp` is the help text of `kicad-cli pcb drc`: only
- * newer KiCad releases have the option that refills the zones before the check.
+ * `drcHelp` is the help text of `kicad-cli pcb drc`: only newer KiCad releases can refill the zones.
+ * The board is an absolute path, so a file name that starts with a dash is never read as an option.
  */
-export function kicadArgs(kind: "erc" | "drc", file: string, report: string, drcHelp = ""): string[] {
-  if (kind === "erc") return ["sch", "erc", "--format", "json", "--severity-all", "--output", report, file];
+function kicadArgs(kind: "erc" | "drc", file: string, report: string, drcHelp = ""): string[] {
+  if (kind === "erc") return ["sch", "erc", "--format", "json", "--severity-all", "--output", report, resolve(file)];
   const refill = drcHelp.includes("--refill-zones") ? ["--refill-zones"] : [];
-  return ["pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity", ...refill, "--output", report, file];
+  return ["pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity", ...refill, "--output", report, resolve(file)];
 }
 
-/** Runs the electrical rule check (a .kicad_sch) or the design rule check (a .kicad_pcb) of KiCad. */
 export function kicadCheck(kind: "erc" | "drc", file: string) {
+  if (!existsSync(file)) throw new Error(`${file} does not exist.`);
   const cli = kicadCli();
   if (!cli) throw new Error("kicad-cli was not found. Install KiCad 8 or newer, or set KICAD_CLI to the path of kicad-cli.");
-  const report = join(tmpdir(), `summonmade-${kind}-${process.pid}-${Date.now()}.json`);
-  const help = kind === "drc" ? spawnSync(cli, ["pcb", "drc", "--help"], { encoding: "utf8" }) : undefined;
-  const args = kicadArgs(kind, file, report, help ? `${help.stdout ?? ""}${help.stderr ?? ""}` : "");
-  const run = spawnSync(cli, args, { encoding: "utf8" });
-  if (!existsSync(report)) throw new Error(`kicad-cli ${kind} failed: ${(run.stderr || run.stdout || "").trim()}`);
-  const data = JSON.parse(readFileSync(report, "utf8")) as Record<string, unknown>;
+  const folder = mkdtempSync(join(tmpdir(), "summonmade-kicad-"));
+  let data: Record<string, unknown>;
+  try {
+    const report = join(folder, "report.json");
+    const help = kind === "drc" ? spawnSync(cli, ["pcb", "drc", "--help"], { encoding: "utf8" }) : undefined;
+    const run = spawnSync(cli, kicadArgs(kind, file, report, help ? `${help.stdout ?? ""}${help.stderr ?? ""}` : ""), { encoding: "utf8" });
+    if (!existsSync(report)) throw new Error(`kicad-cli ${kind} failed: ${(run.stderr || run.stdout || "").trim()}`);
+    data = JSON.parse(readFileSync(report, "utf8")) as Record<string, unknown>;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
   const lists = kind === "erc" ? ((data.sheets as { violations?: unknown[] }[] | undefined) ?? []).flatMap((s) => s.violations ?? []) : [...((data.violations as unknown[]) ?? []), ...((data.unconnected_items as unknown[]) ?? []), ...((data.schematic_parity as unknown[]) ?? [])];
-  const violations: KicadViolation[] = (lists as Record<string, unknown>[]).map((v) => ({
+  const violations = (lists as Record<string, unknown>[]).map((v) => ({
     severity: String(v.severity ?? "error"),
     type: String(v.type ?? ""),
     description: String(v.description ?? ""),
     items: ((v.items as { description?: string }[] | undefined) ?? []).map((i) => String(i.description ?? "")),
   }));
   return {
-    file: file.replace(/\\/g, "/"),
+    file: file.split(sep).join("/"),
     kicad: String(data.kicad_version ?? ""),
     passed: !violations.some((v) => v.severity === "error"),
     errors: violations.filter((v) => v.severity === "error").length,

@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://summonmade.com; connect-src 'self' ipc: http://ipc.localhost https://summonmade.com; worker-src 'self' blob:"
+      "csp": "default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://summonmade.com/fonts/; connect-src 'self' data: ipc: http://ipc.localhost https://summonmade.com/fonts/; worker-src 'self' blob:"
     }
   },
   "bundle": {

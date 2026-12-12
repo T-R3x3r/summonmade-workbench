@@ -4,13 +4,6 @@ import { formatSize, round } from "./mesh";
 import { profileLabel } from "./profile";
 import { baseName, unpackBudget, ZipError, zipEntries, zipRead, zipReadStart, type ZipEntry } from "./zip";
 
-/**
- * A zip of Gerber and drill files for one circuit board. The layers come from the file names that
- * KiCad, Altium, Eagle and other design programs write, or from the Gerber X2 file function inside the file. The
- * board size comes from the outline layer: every move, line, flash and arc in it, in the unit that
- * the file declares.
- */
-
 export type Layer =
   | "outline"
   | "top-copper"
@@ -37,7 +30,7 @@ const layerNames: Record<Exclude<Layer, "inner-copper">, string> = {
   drill: "Drill",
 };
 
-/** File name rules, tried in order. The outline comes first because .gm1 would else read as an inner layer. */
+/** Tried in order: the outline comes first, because .gm1 would else read as an inner layer. */
 const nameRules: [RegExp, Layer][] = [
   [/edge[._-]?cuts|\.(gko|gm1|gml|gm|dim|oln|gbrd)$|board[ _-]?outline|outline|profile|mechanical[ _-]?1\b/, "outline"],
   [/\b(npth|pth)\b.*\.(drl|txt|xln|exc|nc)$|[-_ ](non[-_ ]?)?plated\.txt$|\.(drl|xln|drd|exc)$|drill/, "drill"],
@@ -52,10 +45,9 @@ const nameRules: [RegExp, Layer][] = [
   [/b[._]paste|\.(gbp|crs|spb)$|bottom[ _-]?paste|paste[ _-]?bottom/, "bottom-paste"],
 ];
 
-/** Files in a Gerber zip that are not layers and need no rule. */
 const ignored = /(^|\/)(__macosx|\.ds_store)|\.(gbrjob|pdf|png|jpe?g|txt|md|html?|ipc|csv|pos|xlsx?|rpt|zip|step|stp|kicad_\w+|json)$/;
 
-/** The layer that a Gerber X2 file function names, as in %TF.FileFunction,Copper,L1,Top*%. */
+/** The layer of a Gerber X2 file function, as in %TF.FileFunction,Copper,L1,Top*%. */
 export function fileFunction(head: string): Layer | null {
   const match = /%TF\.FileFunction,([^*%]*)\*%/.exec(head);
   if (!match) return null;
@@ -77,14 +69,12 @@ interface Extents {
   draws: number;
 }
 
-/** The most data blocks with an operation that the board outline layer can have; real outlines have a few thousand. */
-export const maxOutlineBlocks = 200_000;
+const maxOutlineBlocks = 200_000;
 
-/** The most bytes that one Gerber or drill file can have when unpacked. */
 const maxLayerBytes = 16 * 1024 * 1024;
 
-/** The extents of every feature in a Gerber file, in the file's unit. */
-export function gerberExtents(text: string): Extents {
+/** In the unit of the file. */
+function gerberExtents(text: string): Extents {
   const format = /%FS([LTD]?)([AI])X(\d)(\d)Y(\d)(\d)\*%/.exec(text);
   const trailing = format?.[1] === "T";
   const intX = Number(format?.[3] ?? 2), decX = Number(format?.[4] ?? 4);
@@ -92,6 +82,7 @@ export function gerberExtents(text: string): Extents {
   const incremental = format?.[2] === "I";
   let units: Extents["units"] = /%MOMM\*%/.test(text) ? "mm" : /%MOIN\*%/.test(text) ? "inch" : null;
   const number = (raw: string, int: number, dec: number) => {
+    if (!Number.isFinite(Number(raw))) throw new GerberError("The board outline has an invalid coordinate. Export the outline again.");
     if (raw.includes(".")) return Number(raw);
     const negative = raw.startsWith("-");
     let digits = raw.replace(/^[+-]/, "");
@@ -111,7 +102,6 @@ export function gerberExtents(text: string): Extents {
   let mode: "line" | "cw" | "ccw" = "line";
   let multiQuadrant = false;
   let draws = 0;
-  // Extended commands sit between percent signs; the rest are data blocks that end in an asterisk.
   const data = text.replace(/%[^%]*%/g, "");
   let blocks = 0;
   for (let from = 0; from <= data.length; ) {
@@ -123,7 +113,6 @@ export function gerberExtents(text: string): Extents {
     if (++blocks > maxOutlineBlocks)
       throw new GerberError(`The board outline layer has more than ${maxOutlineBlocks.toLocaleString("en")} commands. Export the board edge alone on the outline layer.`);
     const block = data.slice(start, end).replace(/\s+/g, "");
-    // Comments (G04) can hold any letters and digits; they are no geometry.
     if (!block || block.startsWith("G04")) continue;
     if (/G0?1(?!\d)/.test(block)) mode = "line";
     if (/G0?2(?!\d)/.test(block)) mode = "cw";
@@ -139,10 +128,8 @@ export function gerberExtents(text: string): Extents {
     const startX = x, startY = y;
     if (xs !== undefined) x = number(xs, intX, decX) + (incremental ? startX : 0);
     if (ys !== undefined) y = number(ys, intY, decY) + (incremental ? startY : 0);
-    // A coordinate block without an operation repeats the last one; in practice it is a draw.
-    if ((op ?? "1") === "2") {
-      continue;
-    }
+    // A coordinate block without an operation repeats the last one; in practice that is a draw.
+    if ((op ?? "1") === "2") continue;
     draws++;
     include(x, y);
     if (op === "3") continue;
@@ -158,7 +145,6 @@ export function gerberExtents(text: string): Extents {
   return { units, min, max, draws };
 }
 
-/** Adds the points where an arc crosses the axes of its center, so the extents hold every point of the arc. */
 function arcExtents(
   sx: number,
   sy: number,
@@ -184,10 +170,9 @@ function arcExtents(
   }
 }
 
-/** The layer that the name of a file in a Gerber zip tells, or null when the name does not tell. */
 export function classify(name: string): Layer | null {
   const lower = baseName(name).toLowerCase();
-  // Design programs write short names; a longer name is no layer name, and the rules stay fast.
+  // A long name is no layer name, and the patterns stay fast.
   if (lower.length > 255) return null;
   for (const [rule, layer] of nameRules) if (rule.test(lower)) return layer;
   return null;
@@ -209,7 +194,6 @@ async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
   } catch (error) {
     return fail(error instanceof ZipError ? error.message : "The file is not a zip archive.");
   }
-  // All reads of the zip share one budget of unpacked bytes, and each file is read on its own.
   const budget = unpackBudget();
   const decoder = new TextDecoder();
   const found = new Map<ZipEntry, Layer>();
@@ -217,7 +201,6 @@ async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
   for (const entry of entries) {
     if (/(^|\/)(__macosx|\.ds_store)/i.test(entry.name)) continue;
     let layer = classify(entry.name);
-    // Gerber X2 files say what they are; read the start of the files that the name does not explain.
     if (!layer && /\.(gbr|ger|gbx|art|pho)$/i.test(entry.name)) {
       const head = decoder.decode(await zipReadStart(bytes, entry, 4096, budget));
       layer = fileFunction(head);
@@ -261,8 +244,7 @@ async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
       sizeMm = [(extents.max[0] - extents.min[0]) * scale, (extents.max[1] - extents.min[1]) * scale].map((v) => round(v, 2));
     }
   }
-  // The factory rules: board size and layers, drill sizes, and the thinnest copper and silkscreen lines.
-  // Each file is unpacked, measured and let go before the next one, so only one file is in memory at a time.
+  // One file is in memory at a time.
   const entriesOf = (wanted: Layer[]) => [...found.entries()].filter(([, l]) => wanted.includes(l)).map(([entry]) => entry);
   const measured = async <T>(wanted: Layer[], measure: (name: string, text: string) => T) => {
     const out: T[] = [];
@@ -275,8 +257,8 @@ async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
     sizeMm,
     drills: await measured(["drill"], measureDrill),
     layers: [
-      ...(await measured(["top-copper", "bottom-copper", "inner-copper"], (name, text) => measureLayer("copper", name, text, commands))),
-      ...(await measured(["top-silk", "bottom-silk"], (name, text) => measureLayer("silk", name, text, commands))),
+      ...(await measured(["top-copper", "bottom-copper", "inner-copper"], (_, text) => measureLayer("copper", text, commands))),
+      ...(await measured(["top-silk", "bottom-silk"], (_, text) => measureLayer("silk", text, commands))),
     ],
   });
   problems.push(...ruled.problems);

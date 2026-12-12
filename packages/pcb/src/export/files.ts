@@ -1,9 +1,3 @@
-/**
- * Manufacturing and exchange files of a board, made from Circuit JSON: Gerber and drill files, the
- * bill of materials, the pick-and-place list, KiCad files (board, schematic, project) and the Circuit
- * JSON itself. Works in the browser and in Node. The bill of materials has a writer of its own,
- * because the CSV of circuit-json-to-bom-csv names a supplier in a column title.
- */
 import { convertCircuitJsonToGerberFiles } from "circuit-json-to-gerber";
 import { CircuitJsonToKicadPcbConverter, CircuitJsonToKicadProConverter, CircuitJsonToKicadSchConverter } from "circuit-json-to-kicad";
 import { DEFAULT_LIMITS } from "../checks/profile";
@@ -12,7 +6,7 @@ import type { CircuitJson, PartInfo } from "../model/types";
 import { pickAndPlaceCsv } from "./placement";
 import { widenSilkscreen, widenSilkscreenApertures } from "./silkscreen";
 
-export interface ExportFile {
+interface ExportFile {
   name: string;
   content: string;
 }
@@ -22,14 +16,8 @@ export interface ExportResult {
   steps: { name: string; ms: number; files: number; error?: string }[];
 }
 
-/**
- * Writes every file; a step that fails is reported and the other steps still run. The bill of
- * materials and the parts of the pick-and-place list come from the parts of the board (values,
- * footprints, manufacturer part numbers); without parts, from the Circuit JSON. The files are for people, so supplier part codes stay out.
- * The Gerber files have no silkscreen stroke under `minSilkWidth` (by default the silkscreen line
- * width of the default limits), so that the factory prints every line.
- */
 export async function exportFiles(board: CircuitJson, project = "board", parts?: PartInfo[], options: { minSilkWidth?: number } = {}): Promise<ExportResult> {
+  if (!project || /[\\/:\x00-\x1f]/.test(project)) throw new Error("Choose a board name without slashes, colons or control characters and export again.");
   const minSilk = options.minSilkWidth ?? DEFAULT_LIMITS.minSilkWidth;
   const cj = withoutSupplierCodes(board) as CircuitJson;
   const files: ExportFile[] = [];

@@ -6,7 +6,7 @@ The command-line tool and the local MCP server of [Summonmade](https://summonmad
 npm install -g summonmade
 ```
 
-Node.js 20 or newer. The package has no runtime dependencies.
+Node.js 22 or newer. The package has no runtime dependencies.
 
 ## Start
 
@@ -46,9 +46,10 @@ claude mcp add summonmade -- summonmade mcp
 | Variable | Use |
 | --- | --- |
 | `SUMMONMADE_API_KEY` | An API key instead of the browser sign-in. |
-| `SUMMONMADE_API_URL` | Another server, for example a local development server. |
+| `SUMMONMADE_API_URL` | Another server, for example a local development server. The saved sign-in goes only to the server that it was saved for. |
 | `SUMMONMADE_HOME` | The folder of the configuration, instead of `~/.summonmade`. |
 | `SUMMONMADE_AGENT` | The name that order events show for changes by the CLI or the MCP server. |
 | `SUMMONMADE_DEBUG` | Print the stack of an error. |
+| `KICAD_CLI` | The full path of `kicad-cli`, when KiCad is not on the `PATH` or in the usual folder. |
 
 Apache License 2.0.

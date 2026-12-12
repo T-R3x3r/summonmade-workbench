@@ -5,13 +5,7 @@ import { ApiError, Client } from "./client";
 import { type Command, commands, type Ctx, findCommand } from "./commands";
 import { bold, dim, plain, red, setColor } from "./output";
 import { apiVersion } from "./spec";
-import { VERSION } from "./version";
-
-/**
- * The entry point of the `summonmade` command: reads the global flags, finds the command, runs the
- * command and turns errors into messages and exit codes. Exit codes: 0 done, 1 a check failed or
- * the API refused, 2 the command line is wrong, 3 the wait of `orders wait` ended before the price.
- */
+import { version as VERSION } from "../package.json";
 
 export const GLOBAL_FLAGS: [string, string][] = [
   ["--json", "Print JSON for scripts and agents."],
@@ -69,30 +63,19 @@ function groupHelp(word: string): string | undefined {
   return [`${bold("Commands")}`, pad(found.map((c) => [`${c.words.join(" ")}${c.usage ? ` ${c.usage}` : ""}`, firstSentence(c.summary)]))].join("\n");
 }
 
-/** Where the CLI writes: standard output and standard error by default. */
-export interface Io {
-  out: (data: string | Uint8Array) => void;
-  err: (text: string) => void;
-}
-
-const stdio: Io = {
-  out: (data) => process.stdout.write(data),
-  err: (text) => process.stderr.write(text),
-};
-
-/** Runs the CLI with the arguments after `summonmade`; returns the exit code. */
-export async function main(argv: string[], io: Io = stdio): Promise<number> {
+/** Returns the exit code: 0 done, 1 a check failed or the API refused, 2 a usage error, 3 `orders wait` timed out. */
+export async function main(argv: string[]): Promise<number> {
   let args: Args;
   try {
     args = parseArgs(argv);
   } catch (error) {
-    io.err(`${red("Error:")} ${(error as Error).message}\n`);
+    process.stderr.write(`${red("Error:")} ${(error as Error).message}\n`);
     return 2;
   }
   const json = bool(args, "json");
   setColor(args.flags.has("color") ? bool(args, "color") : undefined);
   const quiet = bool(args, "quiet");
-  const print = (text: string) => io.out(`${text}\n`);
+  const print = (text: string) => process.stdout.write(`${text}\n`);
 
   if (bool(args, "version")) {
     print(json ? JSON.stringify({ version: VERSION, api: apiVersion, node: process.versions.node }) : `summonmade ${VERSION} (API ${apiVersion}, Node.js ${process.versions.node})`);
@@ -111,7 +94,7 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
       print(group);
       return help ? 0 : 2;
     }
-    io.err(`${red("Error:")} Unknown command ${words.join(" ")}. Run summonmade --help for the commands.\n`);
+    process.stderr.write(`${red("Error:")} Unknown command ${words.join(" ")}. Run summonmade --help for the commands.\n`);
     return 2;
   }
   if (help) {
@@ -129,16 +112,15 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
     values: found.rest,
     json,
     url,
-    apiKey: apiKeyFlag === undefined ? undefined : readValue(apiKeyFlag).trim(),
     agent: flag(args, "agent"),
     client: () => {
       client ??= new Client({ url, apiKey: ctx.apiKey, agent: ctx.agent ?? process.env.SUMMONMADE_AGENT });
       return client;
     },
     print,
-    write: io.out,
+    write: (data) => process.stdout.write(data),
     note: (text) => {
-      if (!quiet) io.err(`${text}\n`);
+      if (!quiet) process.stderr.write(`${text}\n`);
     },
     result: (data, view) => {
       if (json) print(JSON.stringify(data, null, 2));
@@ -146,22 +128,26 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
     },
   };
   try {
+    if (apiKeyFlag !== undefined) {
+      ctx.apiKey = readValue(apiKeyFlag).trim();
+      if (!ctx.apiKey) throw new UsageError("The API key is empty. Give a key or omit --api-key.");
+    }
     return (await found.command.run(ctx)) ?? 0;
   } catch (error) {
-    return report(error, json, found.command, io);
+    return report(error, json, found.command);
   }
 }
 
-function report(error: unknown, json: boolean, command: Command, io: Io): number {
+function report(error: unknown, json: boolean, command: Command): number {
   const usage = error instanceof UsageError;
   const message = error instanceof Error ? error.message : String(error);
   if (json) {
     const body = error instanceof ApiError ? { message, status: error.status, problem: error.body } : { message };
-    io.out(`${JSON.stringify({ error: body }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ error: body }, null, 2)}\n`);
   } else {
-    io.err(`${red("Error:")} ${message}\n`);
-    if (usage) io.err(`${dim(`Usage: ${usageOf(command)}. Run summonmade ${command.words.join(" ")} --help for the flags.`)}\n`);
-    else if (!(error instanceof ApiError) && !(error instanceof AuthError) && process.env.SUMMONMADE_DEBUG && error instanceof Error) io.err(`${error.stack}\n`);
+    process.stderr.write(`${red("Error:")} ${message}\n`);
+    if (usage) process.stderr.write(`${dim(`Usage: ${usageOf(command)}. Run summonmade ${command.words.join(" ")} --help for the flags.`)}\n`);
+    else if (!(error instanceof ApiError) && !(error instanceof AuthError) && process.env.SUMMONMADE_DEBUG && error instanceof Error) process.stderr.write(`${error.stack}\n`);
   }
   return usage ? 2 : 1;
 }

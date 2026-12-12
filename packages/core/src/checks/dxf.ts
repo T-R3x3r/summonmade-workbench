@@ -1,21 +1,10 @@
 import type { FileCheck } from "./types";
 import { formatSize, round } from "./mesh";
 
-/**
- * ASCII DXF: pairs of lines, a group code and a value. The extents come from the geometry itself
- * (lines, polylines, circles, arcs, ellipses, splines, points and block inserts), because the
- * $EXTMIN and $EXTMAX of the header are often out of date. Text and dimensions are left out: they
- * are labels, not the part. $INSUNITS gives the unit.
- *
- * The lines are found one at a time with indexOf, and the pairs keep only the group code and the
- * position of the value in the text, so the memory grows with the count of lines and not more.
- */
+// The extents come from the geometry, because $EXTMIN and $EXTMAX of the header are often out of date.
 
-/** The most lines that a DXF file can have. */
-export const maxDxfLines = 4_000_000;
-
-/** The most blocks that a DXF file can define. */
-export const maxDxfBlocks = 50_000;
+const maxDxfLines = 4_000_000;
+const maxDxfBlocks = 50_000;
 
 const insUnits: Record<number, [string, number]> = { 1: ["inch", 25.4], 2: ["ft", 304.8], 4: ["mm", 1], 5: ["cm", 10], 6: ["m", 1000], 13: ["µm", 0.001] };
 
@@ -32,7 +21,7 @@ const grow = (box: Box, x: number, y: number) => {
   box.max[1] = Math.max(box.max[1], y);
 };
 
-/** The group code and value pairs of a DXF text: the code of each pair, and the start and end of its value in the text. */
+/** The group code of each pair, and the start and end of its value in the text. */
 class Pairs {
   readonly text: string;
   readonly codes: Int32Array;
@@ -50,11 +39,10 @@ class Pairs {
   }
 }
 
-/** The pairs of the text, or null when a code line does not hold an integer. */
+/** Null when a code line does not hold an integer. */
 function readPairs(text: string, lines: number): Pairs | null {
   const pairs = new Pairs(text, Math.floor(lines / 2));
   let at = 0;
-  // The next line from `at`, without its line end; the text after the last line end is a line too.
   const line = (): [number, number] | null => {
     if (at > text.length) return null;
     let end = text.indexOf("\n", at);
@@ -77,7 +65,7 @@ function readPairs(text: string, lines: number): Pairs | null {
   return pairs;
 }
 
-/** Calls `each` with the first and the end pair of each entity from `from` to `to`; an entity starts at code 0. */
+/** An entity starts at code 0. */
 function eachEntity(pairs: Pairs, from: number, to: number, each: (start: number, end: number) => void) {
   let start = -1;
   for (let i = from; i < to; i++) {
@@ -88,10 +76,9 @@ function eachEntity(pairs: Pairs, from: number, to: number, each: (start: number
   if (start >= 0) each(start, to);
 }
 
-/** The value of pair `i` without the spaces around it; a value longer than any name in a DXF gives "". */
+/** A value longer than any name in a DXF gives "". */
 const nameAt = (pairs: Pairs, i: number) => (pairs.ends[i] - pairs.starts[i] <= 64 ? pairs.value(i).trim() : "");
 
-/** The type of the entity that starts at pair `i`, in capitals. */
 const typeAt = (pairs: Pairs, i: number) => nameAt(pairs, i).toUpperCase();
 
 function arc(box: Box, cx: number, cy: number, r: number, start: number, end: number) {
@@ -102,7 +89,7 @@ function arc(box: Box, cx: number, cy: number, r: number, start: number, end: nu
   for (let q = 0; q < 360; q += 90) if (((q - s + 360) % 360) <= sweep) grow(box, cx + r * Math.cos((q * Math.PI) / 180), cy + r * Math.sin((q * Math.PI) / 180));
 }
 
-/** Adds one entity, the pairs from `start` to `end`, to the box. Inserts use the boxes of their blocks. Returns false for labels. */
+/** Returns false for labels: text and dimensions are not the part. */
 function addEntity(box: Box, pairs: Pairs, start: number, end: number, blocks: Map<string, Box>): boolean {
   const type = typeAt(pairs, start);
   const values = (code: number) => {
@@ -173,7 +160,6 @@ export function checkDxf(bytes: Uint8Array): FileCheck {
   const head = new TextDecoder().decode(bytes.subarray(0, 32));
   if (head.startsWith("AutoCAD Binary DXF"))
     return fail("The drawing is a binary DXF. Save it as an ASCII DXF and upload it again.");
-  // The lines are counted in the bytes first, so that a file with too many lines is refused before it is read.
   let lines = 1;
   for (let at = bytes.indexOf(10); at >= 0; at = bytes.indexOf(10, at + 1)) {
     if (++lines > maxDxfLines)
@@ -201,7 +187,6 @@ export function checkDxf(bytes: Uint8Array): FileCheck {
     }
   }
 
-  // Blocks first, so that inserts can use their boxes.
   const blocks = new Map<string, Box>();
   const blockRange = sections.get("BLOCKS");
   if (blockRange) {

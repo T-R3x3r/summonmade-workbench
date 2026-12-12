@@ -1,29 +1,19 @@
-/**
- * The editor core: one board document with its version history, the edit operations that people
- * and agents use, the limits of the factory profile, live checks, the walkaround router and the
- * pour refill. No DOM and no React, so the same core runs in a browser page, a web worker and Node.
- *
- * Every edit makes a new version with its author (person, agent, autorouter, code, import) and a
- * label. After an edit that changes copper, the core fills the copper zones again (`refill`); the
- * refill amends the same version, so the history stays one entry per edit. A host can give the core
- * other refill and check functions, for example web workers.
- */
 import { boardContext, DEFAULT_LIMITS, limitsFromProfile, type FactoryLimits } from "../../checks/profile";
 import { runChecks, type CheckRun } from "../../checks/run";
 import { addTrace, componentCenter, moveComponent, removeElements, rotateComponent, setTraceWidth } from "../../model/edit";
-import { buildNetIndex, type NetIndex } from "../../model/nets";
+import { type Box, unionBox } from "../../model/grid";
+import { buildNetIndex, elementId, type NetIndex } from "../../model/nets";
 import { normalizeParts } from "../../model/parts";
 import type { BoardDoc, BoardLook, BoardOptions, CircuitJson, El, NetClass, PartInfo } from "../../model/types";
 import { LiveChecker } from "./live-checks";
 import { changeOptions, lookFromOptions, resolveOptions } from "./options";
 import { refillPours, type RefillRequest, type RefillResult } from "./refill";
 import { Router, type RouteResult, type RoutePoint } from "./router";
-import { shapeBox, unionBox, type Box, type CopperItem, type Layer } from "./shapes";
+import { shapeBox, type CopperItem, type Layer } from "./shapes";
 
 export type Author = "person" | "agent" | "autorouter" | "code" | "import";
 
-/** A pad by name ("R1.2", "D1.anode") or by its pcb_port_id. */
-export type PadRef = string;
+type PadRef = string;
 
 export type EditOp =
   | { op: "move"; ref?: string; id?: string; dx?: number; dy?: number; x?: number; y?: number }
@@ -42,9 +32,7 @@ export interface Version {
   by: Author;
   at: number;
   op: EditOp["op"] | "open";
-  /** False while the copper zones of this version wait for a refill. */
   refilled: boolean;
-  /** Areas that changed since the last refilled version. */
   changed?: { box: Box; layers: Layer[] }[];
 }
 
@@ -52,41 +40,52 @@ export interface ApplyResult {
   ok: boolean;
   label?: string;
   error?: string;
-  /** Ids of new elements, for example the new trace. */
   created?: string[];
   route?: RouteResult;
 }
 
-export type CoreEvent = { type: "version" } | { type: "refill"; result: RefillResult } | { type: "refill-error"; error: string } | { type: "settled" };
+type CoreEvent = { type: "version" } | { type: "refill"; result: RefillResult } | { type: "refill-error"; error: string } | { type: "settled" };
 
 export interface CoreServices {
-  /** Fills the zones again; runs in-process when not given. */
   refill?: (cj: CircuitJson, req: RefillRequest) => Promise<RefillResult>;
-  /** Runs the full rule checks; runs in-process when not given. */
   checks?: (cj: CircuitJson, limits: FactoryLimits, onStep?: (step: string) => void) => Promise<CheckRun | null>;
 }
 
-export interface EditorCoreOptions {
-  /** The factory profile JSON (profiles/standard.json). */
+interface EditorCoreOptions {
   profile?: unknown;
-  /** Where the profile comes from, for the check report. */
   profileSource?: string;
   services?: CoreServices;
-  /** Fill the zones after each copper edit; true by default. */
   autoRefill?: boolean;
-  /** The author of the first version. */
   openedBy?: Author;
 }
 
-/** Track width, clearance and via of a net, from its net class and the factory limits. */
-export interface NetRules {
+interface NetRules {
   netClass?: string;
   width: number;
   clearance: number;
   via: { diameter: number; drill: number };
 }
 
-const glob = (pattern: string, name: string) => new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")}$`).test(name);
+function glob(pattern: string, name: string): boolean {
+  let p = 0;
+  let n = 0;
+  let star = -1;
+  let from = 0;
+  while (n < name.length) {
+    if (p < pattern.length && (pattern[p] === "?" || pattern[p] === name[n])) {
+      p++;
+      n++;
+    } else if (p < pattern.length && pattern[p] === "*") {
+      star = p++;
+      from = n;
+    } else if (star >= 0) {
+      p = star + 1;
+      n = ++from;
+    } else return false;
+  }
+  while (pattern[p] === "*") p++;
+  return p === pattern.length;
+}
 const fmt = (v: number) => (Math.round(v * 100) / 100).toString();
 
 export class EditorCore {
@@ -101,7 +100,6 @@ export class EditorCore {
   private refilling: Promise<void> | null = null;
   private refillAgain = false;
 
-  /** The document the core opened with, as the host gave it. */
   readonly opened: BoardDoc;
 
   constructor(doc: BoardDoc, opts: EditorCoreOptions = {}) {
@@ -114,12 +112,9 @@ export class EditorCore {
     this.versions = [{ doc: clean, label: doc.source === "kicad" ? "Opened from KiCad" : "Compiled from code", by: opts.openedBy ?? (doc.source === "kicad" ? "import" : "code"), at: Date.now(), op: "open", refilled: true }];
   }
 
-  // ------------------------------------------------------------ state
-
   get version(): Version {
     return this.versions[this.current];
   }
-  /** The board document of the open version, with the look of its board options. */
   get doc(): BoardDoc {
     return this.version.doc;
   }
@@ -141,7 +136,6 @@ export class EditorCore {
     const m = this.cache();
     return (m.nets ??= buildNetIndex(this.cj));
   }
-  /** The limits of the factory profile for this board and its options. */
   get limits(): FactoryLimits {
     const m = this.cache();
     return (m.limits ??= this.profile ? limitsFromProfile(this.profile, this.profileSource, boardContext(this.cj, this.look)) : DEFAULT_LIMITS);
@@ -163,9 +157,6 @@ export class EditorCore {
     for (const fn of this.listeners) fn(e);
   }
 
-  // ------------------------------------------------------------ lookups
-
-  /** The footprint of a reference ("R1") or a pcb_component_id. */
   component(refOrId: string): El | undefined {
     const els = this.cj as El[];
     const byId = els.find((e) => e.type === "pcb_component" && e.pcb_component_id === refOrId);
@@ -178,7 +169,6 @@ export class EditorCore {
     return this.checker.refOf(pcbComponentId) || pcbComponentId;
   }
 
-  /** A pad by "R1.2", "R1.pin2", "D1.anode" or a pcb_port_id: the port, its copper item and its net. */
   pad(name: PadRef): { portId: string; x: number; y: number; layers: Layer[]; item?: CopperItem; net?: string } {
     const els = this.cj as El[];
     let port = els.find((e) => e.type === "pcb_port" && e.pcb_port_id === name);
@@ -210,7 +200,6 @@ export class EditorCore {
     };
   }
 
-  /** Track width, clearance and via size for a net: the net class of the board, never below the factory limits. */
   netRules(netId?: string): NetRules {
     const l = this.limits;
     const info = netId ? this.nets.nets.get(netId) : undefined;
@@ -225,9 +214,6 @@ export class EditorCore {
     };
   }
 
-  // ------------------------------------------------------------ edits
-
-  /** Applies an edit as a new version. Copper edits schedule a refill of the zones. */
   apply(op: EditOp, by: Author = "person"): ApplyResult {
     let result: { cj?: CircuitJson; doc?: BoardDoc; label: string; changed?: Version["changed"]; created?: string[]; route?: RouteResult };
     try {
@@ -258,7 +244,6 @@ export class EditorCore {
     return (this.doc.zones?.length ?? 0) > 0 || (this.cj as El[]).some((e) => e.type === "pcb_copper_pour");
   }
 
-  /** The area and the layers of a footprint, for the refill. */
   private footprintArea(cmp: string): { box: Box; layers: Layer[] } | undefined {
     const items = this.checker.componentItems(cmp);
     if (!items.length) return undefined;
@@ -317,7 +302,7 @@ export class EditorCore {
       }
       case "remove": {
         const ids = new Set(op.ids);
-        const els = (cj as El[]).filter((e) => ids.has(e[`${e.type}_id`]));
+        const els = (cj as El[]).filter((e) => ids.has(elementId(e)));
         if (!els.length) return { error: "None of the elements is on the board." };
         const items = this.checker.items.filter((it) => ids.has(it.id));
         const changed = items.length ? [{ box: items.map((it) => it.box).reduce(unionBox), layers: [...new Set(items.flatMap((it) => it.layers))] }] : [];
@@ -340,7 +325,6 @@ export class EditorCore {
         return { doc, label: `Set ${words.join(", ")}` };
       }
       case "replace": {
-        // A complete document from the host becomes the version as it is.
         const doc: BoardDoc = op.doc ?? { ...this.doc, circuitJson: op.circuitJson, ...(op.parts ? { parts: normalizeParts(op.parts) } : {}), ...(op.code !== undefined ? { code: op.code } : {}) };
         return { doc, cj: op.circuitJson, label: op.label };
       }
@@ -349,7 +333,6 @@ export class EditorCore {
     }
   }
 
-  /** Finds a route between two pads with the walkaround router; tries larger windows when needed. */
   routeBetween(a: ReturnType<EditorCore["pad"]>, b: ReturnType<EditorCore["pad"]>, o: { layer?: Layer; width: number; net?: string; rules?: NetRules }): RouteResult {
     const rules = o.rules ?? this.netRules(o.net);
     const layers: Layer[] = o.layer ? [o.layer] : ["top", "bottom"];
@@ -378,8 +361,6 @@ export class EditorCore {
     return best!;
   }
 
-  // ------------------------------------------------------------ history
-
   goTo(index: number) {
     if (index < 0 || index >= this.versions.length || index === this.current) return;
     this.current = index;
@@ -394,9 +375,6 @@ export class EditorCore {
     this.goTo(this.current + 1);
   }
 
-  // ------------------------------------------------------------ refill and checks
-
-  /** Fills the zones of the open version again. A call during a refill runs once more afterwards. */
   async refillNow(all = false): Promise<void> {
     if (this.refilling) {
       this.refillAgain = true;
@@ -411,7 +389,6 @@ export class EditorCore {
         const req: RefillRequest = { zones: doc.zones ?? [], limits: this.limits, padConnections: doc.padConnections, edgeClearance: doc.rules?.copperEdgeClearance, changed: all ? undefined : v.changed };
         try {
           const result = await (this.services.refill ?? refillPours)(doc.circuitJson, req);
-          // The result counts only when the version still holds the same board.
           const idx = this.versions.indexOf(v);
           if (idx >= 0 && this.versions[idx].doc === doc) {
             const amended: Version = { ...v, doc: { ...doc, circuitJson: result.cj }, refilled: true, changed: undefined };
@@ -433,12 +410,10 @@ export class EditorCore {
     return this.refilling;
   }
 
-  /** Resolves when no refill is running. */
   async idle(): Promise<void> {
     while (this.refilling) await this.refilling;
   }
 
-  /** Runs the full rule checks on the open version. */
   async runChecks(onStep?: (step: string) => void): Promise<CheckRun | null> {
     const fn = this.services.checks ?? ((cj: CircuitJson, limits: FactoryLimits, step?: (s: string) => void) => runChecks(cj, limits, step));
     return fn(this.cj, this.limits, onStep);

@@ -1,8 +1,3 @@
-/**
- * The state of one mounted editor: the editor core with the board and its history, and the view
- * state (view, panel, layers, tool, selection, check results). Each <PcbEditor> owns one store, so
- * several editors can share a page. Components read the store through the context with useEditor().
- */
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { CheckRun } from "../../checks/run";
 import { exportFiles, type ExportResult } from "../../export/files";
@@ -12,35 +7,31 @@ import type { BoardDoc } from "../../model/types";
 import type { ApplyResult, Author, EditOp, EditorCore } from "../core/editor";
 import type { EditorWorkers } from "./workers";
 
-export type Selection =
+type Selection =
   | { kind: "component"; id: string }
   | { kind: "trace"; id: string }
   | { kind: "via"; id: string }
   | { kind: "parts"; ids: string[]; label: string }
   | null;
 
-export type Panel = string;
 export type View = "pcb" | "schematic" | "3d";
 
 export interface UiState {
-  /** Changes with every new version or refill of the core. */
   rev: number;
   view: View;
-  panel: Panel;
+  panel: string;
   theme: "light" | "dark";
   readOnly: boolean;
   layers: Record<LayerGroup, LayerState>;
   activeLayer: "top" | "bottom";
   showRats: boolean;
   showMarkers: boolean;
-  /** "layers": copper in layer colors; "board": the colors of the real board. */
   colors: "layers" | "board";
   tool: "select" | "route";
   selection: Selection;
   finding: number | null;
   checks: { running: boolean; step?: string; run?: CheckRun; doc?: BoardDoc };
   refilling: boolean;
-  /** Milliseconds of the last refill in the worker, and the zones it filled. */
   lastRefill?: { ms: number; zones: string[] };
   busy: string | null;
   message: string | null;
@@ -49,9 +40,7 @@ export interface UiState {
 export interface EditInfo {
   label: string;
   by: Author;
-  /** Index of the version in the history. */
   version: number;
-  /** True when the zones of the version were filled again, without a new edit. */
   refill?: boolean;
 }
 
@@ -90,7 +79,6 @@ export class EditorStore {
     };
   }
 
-  /** Listens to the core; the editor calls this on mount. */
   attach() {
     clearTimeout(this.closing);
     if (this.off) return;
@@ -126,7 +114,6 @@ export class EditorStore {
     return () => this.listeners.delete(l);
   };
 
-  /** Applies an edit; a read-only editor accepts edits from agents only. */
   apply(op: EditOp, by: Author = "person"): ApplyResult {
     if (this.state.readOnly && by === "person") return { ok: false, error: "The board is read-only." };
     const r = this.core.apply(op, by);
@@ -152,21 +139,19 @@ export class EditorStore {
     }
   }
 
-  /** The findings of the last check run, when the run belongs to this board. */
-  get run(): CheckRun | undefined {
-    return this.state.checks.run;
-  }
-
-  async autoroute(by: Author = "person") {
+  async autoroute() {
     const l = this.core.limits;
     const rules = this.core.netRules();
+    const doc = this.core.doc;
     this.set({ busy: "Autorouting" });
     try {
       const result = await this.workers.autoroute(this.core.cj, { traceWidth: rules.width, clearance: Math.max(0.15, rules.clearance), viaDiameter: rules.via.diameter, viaDrill: Math.max(rules.via.drill, l.minViaDrill) }, (p) => this.set({ busy: `Autorouting ${Math.round(p * 100)} %` }));
-      if (!result.solved) this.set({ message: `The autorouter did not finish: ${result.error ?? "no route found"}.` });
+      if (doc !== this.core.doc) this.set({ message: "The board changed during routing. Run the autorouter again." });
+      else if (!result.solved) this.set({ message: result.error ?? "No route found. Try a different layout." });
       else if (!result.connections) this.set({ message: "Every connection already has copper." });
-      else this.core.apply({ op: "replace", circuitJson: result.cj, label: `Autorouted ${result.connections} connections: ${result.traces} traces, ${result.vias} vias in ${(result.ms / 1000).toFixed(1)} s` }, by === "person" ? "autorouter" : by);
-      return result;
+      else this.core.apply({ op: "replace", circuitJson: result.cj, label: `Autorouted ${result.connections} connections: ${result.traces} traces, ${result.vias} vias in ${(result.ms / 1000).toFixed(1)} s` }, "autorouter");
+    } catch (error) {
+      this.set({ message: (error as Error).message });
     } finally {
       this.set({ busy: null });
     }
@@ -181,10 +166,9 @@ export class EditorStore {
     }
   }
 
-  /** The look image of the board as a PNG data URL, with the numbers of the last check run. */
   async lookPng(): Promise<{ png: string; width: number; height: number }> {
     const s = this.state;
-    const { svg, width, height } = buildLookSvg(this.core.cj, this.run, { title: this.core.doc.name, theme: s.theme, layers: s.layers, board: this.core.look, colors: s.colors });
+    const { svg, width, height } = buildLookSvg(this.core.cj, s.checks.run, { title: this.core.doc.name, theme: s.theme, layers: s.layers, board: this.core.look, colors: s.colors });
     const img = new Image();
     img.src = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
     await img.decode();
@@ -196,10 +180,6 @@ export class EditorStore {
     return { png: canvas.toDataURL("image/png"), width, height };
   }
 
-  /**
-   * Stops listening and ends the workers a moment later; an attach() in that moment (a remount of
-   * the same editor) keeps the workers and their jobs.
-   */
   dispose() {
     clearTimeout(this.checkTimer);
     this.off?.();

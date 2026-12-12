@@ -1,24 +1,11 @@
-/**
- * Pour refill: fills the copper zones of a board again after an edit, so a moved part, trace or via
- * never sits in an old fill. Each zone uses its own settings from KiCad (clearance, thinnest fill,
- * thermal relief gap and spoke width, pad connection, island removal, priority) and never goes below
- * the limits of the factory profile (copper clearance, pad to trace, unplated hole to copper, copper
- * to board edge, thinnest trace).
- *
- * The polygon work uses the Manifold 2D kernel (Clipper2 inside), which runs in web workers and in
- * Node. A refill only touches the zones that an edit reaches; the other zones keep their fill.
- *
- * A pour without a zone (a fill from another tool, with no outline or settings) is cut back around
- * copper of other nets with the profile limits; the cut-out area does not fill again.
- */
 import { getManifoldModule } from "@tscircuit/manifold-2d";
 import type { FactoryLimits } from "../../checks/profile";
+import { type Box, boxesTouch, growBox, unionBox } from "../../model/grid";
 import { buildNetIndex, elementId } from "../../model/nets";
 import type { CircuitJson, El, Zone, ZoneConnection } from "../../model/types";
-import { boardOutline, boxesTouch, ccw, copperItems, pointInPolygon, shapeBox, shapePolygon, signedArea, type Box, type CopperItem, type Layer, type P } from "./shapes";
+import { boardOutline, ccw, copperItems, pointDistance, shapeBox, shapePolygon, signedArea, type CopperItem, type Layer, type P } from "./shapes";
 
 type Ring = [number, number][];
-// The kernel types come from the vendored Manifold bindings; the refill uses a small part of them.
 type CS = {
   add(o: CS): CS;
   subtract(o: CS): CS;
@@ -37,23 +24,19 @@ interface Kernel {
 export interface RefillRequest {
   zones: Zone[];
   limits: FactoryLimits;
-  /** Pad connections that differ from the zone, keyed "R1.2" (reference and pad number). */
+  /** Keyed "R1.2": reference and pad number. */
   padConnections?: Record<string, ZoneConnection>;
-  /** The board edge clearance of the source file, used when larger than the profile limit. */
   edgeClearance?: number;
-  /** Only zones that touch one of these areas on one of the layers refill; all zones without it. */
   changed?: { box: Box; layers: Layer[] }[];
 }
 
 export interface RefillResult {
   cj: CircuitJson;
-  /** Zones and pours that were filled again. */
   zones: string[];
   pours: number;
   ms: number;
 }
 
-/** The pours of a board that belong to a zone: same layer, same net, inside the zone outline. */
 export function poursOfZone(cj: CircuitJson, zone: Zone, netOfPour: (e: El) => string | undefined): El[] {
   const xs = zone.outline.map((p) => p.x);
   const ys = zone.outline.map((p) => p.y);
@@ -68,8 +51,7 @@ export function poursOfZone(cj: CircuitJson, zone: Zone, netOfPour: (e: El) => s
   });
 }
 
-/** The outer ring of a pour element. */
-export function pourRing(e: El): P[] {
+function pourRing(e: El): P[] {
   if (Array.isArray(e.points)) return e.points;
   if (e.brep_shape?.outer_ring?.vertices) return e.brep_shape.outer_ring.vertices;
   if (e.shape === "rect" && e.center) {
@@ -97,12 +79,10 @@ const cwRing = (r: Ring): Ring => (ringArea(r) > 0 ? [...r].reverse() : r);
 let kernel: Promise<Kernel> | undefined;
 const loadKernel = () => (kernel ??= getManifoldModule() as unknown as Promise<Kernel>);
 
-/** Loads the polygon kernel ahead of the first refill. */
 export async function warmRefill(): Promise<void> {
   await loadKernel();
 }
 
-/** The pad number of a pad element, for the per-pad zone connections. */
 const padKey = (e: El, refs: Map<string, string>) => `${refs.get(e.pcb_component_id) ?? ""}.${(e.port_hints ?? [])[0] ?? ""}`;
 
 export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<RefillResult> {
@@ -135,7 +115,6 @@ export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<
   const touches = (box: Box, layer: Layer) => !req.changed || req.changed.some((c) => c.layers.includes(layer) && boxesTouch(c.box, box));
   const zoneBox = (pts: P[]): Box => ({ minX: Math.min(...pts.map((p) => p.x)), minY: Math.min(...pts.map((p) => p.y)), maxX: Math.max(...pts.map((p) => p.x)), maxY: Math.max(...pts.map((p) => p.y)) });
 
-  // Each zone, and each pour without a zone, as a fill job.
   type Job = { zone: Zone; area: () => CS; old: El[] };
   const jobs: Job[] = [];
   const claimed = new Set<El>();
@@ -171,14 +150,14 @@ export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<
       // outside the window. The fill is worked out on a larger window, so the shrink and grow of
       // the thinnest width and the thermal spokes are right inside the window.
       const changedHere = (req.changed ?? []).filter((c) => c.layers.includes(layer));
-      const zoneArea = (zoneBox(zone.outline).maxX - zoneBox(zone.outline).minX) * (zoneBox(zone.outline).maxY - zoneBox(zone.outline).minY);
-      const win = changedHere.length ? growBoxBy(changedHere.map((c) => c.box).reduce((a, b) => ({ minX: Math.min(a.minX, b.minX), minY: Math.min(a.minY, b.minY), maxX: Math.max(a.maxX, b.maxX), maxY: Math.max(a.maxY, b.maxY) })), 2.5) : undefined;
+      const outlineBox = zoneBox(zone.outline);
+      const zoneArea = (outlineBox.maxX - outlineBox.minX) * (outlineBox.maxY - outlineBox.minY);
+      const win = changedHere.length ? growBox(changedHere.map((c) => c.box).reduce(unionBox), 2.5) : undefined;
       const local = !!win && old.length > 0 && zone.priority >= 0 && (win.maxX - win.minX) * (win.maxY - win.minY) < zoneArea * 0.4;
-      const big = win && growBoxBy(win, Math.max(zone.clearance, l.minClearance, l.minPadToTrack) + Math.max(zone.minWidth, l.minTraceWidth) + zone.thermalGap + 1.5);
+      const big = win && growBox(win, Math.max(zone.clearance, l.minClearance, l.minPadToTrack) + Math.max(zone.minWidth, l.minTraceWidth) + zone.thermalGap + 1.5);
       if (local && big) area = keep(area.intersect(keep(CS.ofPolygons([boxRing(big)]))));
-      const zb = local && big ? big : growBoxBy(zoneBox(zone.outline), 2);
+      const zb = local && big ? big : growBox(outlineBox, 2);
 
-      // Copper of other nets, grown by the gap that each kind needs.
       const groups = new Map<number, Ring[]>();
       const push = (gap: number, ring: Ring) => {
         if (ring.length < 3) return;
@@ -202,7 +181,6 @@ export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<
       const obstacles = blocks.length ? keep(CS.union(blocks)) : undefined;
       const free = obstacles ? keep(area.subtract(obstacles)) : area;
 
-      // Pads of the zone net: thermal relief, solid, or kept apart.
       const relief: Ring[] = [];
       const apart: Ring[] = [];
       const spokes: Ring[] = [];
@@ -223,7 +201,6 @@ export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<
       const reliefCS = relief.length ? keep(keep(CS.ofPolygons(relief, "NonZero")).offset(0, "Round")) : undefined;
       let fill = reliefCS ? keep(free.subtract(reliefCS)) : free;
       if (apart.length) fill = keep(fill.subtract(keep(CS.ofPolygons(apart, "NonZero"))));
-      // The thinnest part of the fill: shrink by half the width, then grow back.
       fill = keep(keep(fill.offset(-minWidth / 2, "Round")).offset(minWidth / 2, "Round"));
       if (spokes.length) {
         const spokeCS = keep(keep(CS.ofPolygons(spokes, "NonZero")).intersect(free));
@@ -234,15 +211,13 @@ export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<
       }
 
       if (local && win) {
-        // The new fill inside the window, the old fill outside; closing by a few microns joins the
-        // two along the seam.
+        // Closing by 2 µm joins the seam.
         const w = keep(CS.ofPolygons([boxRing(win)]));
         const before = keep(CS.ofPolygons(old.flatMap(pourRings), "EvenOdd"));
         fill = keep(keep(before.subtract(w)).add(keep(fill.intersect(w))));
         fill = keep(keep(fill.offset(0.002, "Round")).offset(-0.002, "Round"));
       }
 
-      // Islands: a part of the fill counts when it touches copper of the zone net.
       const parts = fill.decompose();
       parts.forEach(keep);
       const sameAll = local ? items.filter((it) => it.layers.includes(layer) && !!netId && it.net === netId) : same;
@@ -257,7 +232,7 @@ export async function refillPours(cj: CircuitJson, req: RefillRequest): Promise<
       const merged = kept.length ? keep(CS.union(kept)) : keep(CS.ofPolygons([]));
       filled.set(zone.id, { layer, net: zone.net, cs: merged });
 
-      const ownSourceNet = [...(nets.netOfSourceNet ?? new Map<string, string>())].find(([, n]) => n === netId)?.[0];
+      const ownSourceNet = [...nets.netOfSourceNet].find(([, n]) => n === netId)?.[0];
       const sourceNet = old[0]?.source_net_id ?? ownSourceNet ?? sourceNetOf.get(zone.net);
       const fresh: El[] = kept.map((p, k) => {
         const rings = p.toPolygons().map((r) => r.map(([x, y]) => ({ x: round(x), y: round(y) })));
@@ -307,18 +282,12 @@ const boxRing = (b: Box): Ring => [
   [b.maxX, b.maxY],
   [b.minX, b.maxY],
 ];
-const growBoxBy = (b: Box, g: number): Box => ({ minX: b.minX - g, minY: b.minY - g, maxX: b.maxX + g, maxY: b.maxY + g });
 
-/** The outline of a pad grown by `gap`, as rings. */
 function offsetRing(it: CopperItem, gap: number): Ring[] {
   const r = shapePolygon(it.shape, gap, 6);
   return r.length > 2 ? [ccwRing(r)] : [];
 }
 
-/**
- * Four spokes of a thermal relief from the center of a pad: along the axes of the pad, each from the
- * center to `reach` beyond the edge of the pad, `width` wide.
- */
 function spokeRings(it: CopperItem, el: El | undefined, reach: number, width: number): Ring[] {
   const b = shapeBox(it.shape);
   const cx = (b.minX + b.maxX) / 2;
@@ -331,14 +300,8 @@ function spokeRings(it: CopperItem, el: El | undefined, reach: number, width: nu
     const ang = a + (k * Math.PI) / 2;
     const dx = Math.cos(ang);
     const dy = Math.sin(ang);
-    // Length from the center to the pad edge along the spoke, plus the reach.
     let len = 0;
-    for (let t = 0; t < 40; t++) {
-      const d = len + 0.05;
-      const inside = it.shape.kind === "capsule" ? capsuleInside(it.shape, cx + dx * d, cy + dy * d) : polyInside(it.shape.pts, it.shape.r, cx + dx * d, cy + dy * d);
-      if (!inside) break;
-      len = d;
-    }
+    for (let t = 0; t < 40 && pointDistance(it.shape, cx + dx * (len + 0.05), cy + dy * (len + 0.05)) <= 0; t++) len += 0.05;
     const L = len + reach;
     const nx = -dy * hw;
     const ny = dx * hw;
@@ -350,23 +313,4 @@ function spokeRings(it: CopperItem, el: El | undefined, reach: number, width: nu
     ]));
   }
   return out;
-}
-
-function capsuleInside(s: { ax: number; ay: number; bx: number; by: number; r: number }, x: number, y: number) {
-  const dx = s.bx - s.ax;
-  const dy = s.by - s.ay;
-  const len = dx * dx + dy * dy;
-  const t = len ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / len)) : 0;
-  return Math.hypot(x - (s.ax + t * dx), y - (s.ay + t * dy)) <= s.r;
-}
-
-function polyInside(pts: P[], r: number, x: number, y: number) {
-  if (pointInPolygon(x, y, pts)) return true;
-  if (r <= 0) return false;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    if (capsuleInside({ ax: a.x, ay: a.y, bx: b.x, by: b.y, r }, x, y)) return true;
-  }
-  return false;
 }

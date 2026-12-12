@@ -1,14 +1,11 @@
-/**
- * The docked panels of the editor: Inspect, Parts, Board (the board options of the order), Rule
- * checks, History and Export. A host can add panels of its own (for example the code of a board).
- */
+import { finishNames } from "@summonmade/workbench-core/designs/protocol";
 import { useMemo, useState, type ReactNode } from "react";
 import { LIMIT_LABELS, type LimitKey } from "../../checks/profile";
 import { MISSING_RULES, RULES } from "../../checks/run";
-import { ratsnest } from "../../model/nets";
+import { elementId, ratsnest } from "../../model/nets";
 import { formatVolts, groupBom, matchesQuery } from "../../model/parts";
 import { MASK_COLORS, SILK_COLORS, type BoardOptions, type El } from "../../model/types";
-import { FINISH_LABELS, optionChoices } from "../core/options";
+import { optionChoices } from "../core/options";
 import { download, useEditor, useStore } from "./store";
 import { zip } from "../../export/zip";
 
@@ -119,7 +116,7 @@ function Inspect() {
     );
   }
   if (selection?.kind === "trace" || selection?.kind === "via") {
-    const e = els.find((x) => x[`${x.type}_id`] === selection.id);
+    const e = els.find((x) => elementId(x) === selection.id);
     if (!e) return <p className="dock-empty">The element is no longer on the board.</p>;
     const net = nets.nets.get(nets.netOfElement.get(selection.id) ?? "")?.name;
     if (e.type === "pcb_via")
@@ -306,7 +303,7 @@ function BoardPanel() {
                 return (
                   <button key={String(v)} type="button" role="radio" aria-checked={on} className={`option${on ? " on" : ""}`} onClick={() => !on && set({ [key]: v } as Partial<BoardOptions>)}>
                     {color && <span className="swatch" style={{ background: color }} />}
-                    {key === "finish" ? FINISH_LABELS[v as keyof typeof FINISH_LABELS] : unit ? `${v} ${unit}` : cap(String(v))}
+                    {key === "finish" ? finishNames[v as keyof typeof finishNames] : unit ? `${v} ${unit}` : cap(String(v))}
                   </button>
                 );
               })}
@@ -451,14 +448,24 @@ function History() {
 function Export() {
   const store = useStore();
   useEditor((s) => s.rev);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof store.exportFiles>> | null>(null);
+  const [saved, setSaved] = useState<{ doc: typeof store.core.doc; result: Awaited<ReturnType<typeof store.exportFiles>> }>();
+  const doc = store.core.doc;
+  const result = saved?.doc === doc ? saved.result : undefined;
+  const makeFiles = async () => {
+    setSaved(undefined);
+    try {
+      setSaved({ doc, result: await store.exportFiles() });
+    } catch (error) {
+      store.set({ message: (error as Error).message });
+    }
+  };
   const id = store.core.doc.id;
   const file = (name: string) => result?.files.find((f) => f.name.endsWith(name));
   const save = (name: string, content: string, type = "text/plain") => download(name.split("/").pop()!, new Blob([content], { type }));
   return (
     <div className="export">
       <p className="muted small">The files come from the Circuit JSON of the open version, in this browser.</p>
-      <button type="button" className="primary" onClick={async () => setResult(await store.exportFiles())}>
+      <button type="button" className="primary" onClick={makeFiles}>
         Make the files
       </button>
       {result && (
@@ -466,7 +473,7 @@ function Export() {
           <ul className="files">
             <li>
               <span>Gerber and drill files</span>
-              <button type="button" className="tool" onClick={() => download(`${id}-gerber.zip`, new Blob([zip(result.files.filter((f) => f.name.startsWith("gerber/")).map((f) => ({ ...f, name: f.name.slice(7) }))) as Uint8Array<ArrayBuffer>], { type: "application/zip" }))}>
+              <button type="button" disabled={!result.files.some((f) => f.name.startsWith("gerber/"))} className="tool" onClick={() => download(`${id}-gerber.zip`, new Blob([zip(result.files.filter((f) => f.name.startsWith("gerber/")).map((f) => ({ ...f, name: f.name.slice(7) }))) as Uint8Array<ArrayBuffer>], { type: "application/zip" }))}>
                 Download
               </button>
             </li>
@@ -498,7 +505,7 @@ function Export() {
               {result.steps.map((s) => (
                 <tr key={s.name}>
                   <td>{s.name}</td>
-                  <td className="n">{s.error ? "Failed" : `${s.files} files`}</td>
+                  <td className="n">{s.error ?? `${s.files} files`}</td>
                   <td className="n muted">{`${s.ms} ms`}</td>
                 </tr>
               ))}

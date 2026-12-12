@@ -4,6 +4,23 @@ Every release of the Summonmade Workbench. The versions follow [Semantic Version
 
 ## [Unreleased]
 
+### Changed
+
+- `summonmade signup` and the MCP tool `agent_sign_up` save the API key and show only the first and last characters of the key.
+- `summonmade catalog search` and `summonmade catalog part` show the summaries of the API.
+
+### Security
+
+- The saved sign-in goes only to the server that it was saved for. `--url` and `SUMMONMADE_API_URL` with another server send no saved token or key.
+- `summonmade api` sends requests only to the API server, never to another host.
+- `summonmade kicad erc` and `kicad drc` look for kicad-cli only in absolute folders of `PATH`, and give kicad-cli the absolute path of the file. On Windows, the CLI starts the browser helper by its full path. A project folder cannot plant a program that the CLI starts.
+- The KiCad report goes to a new private temporary folder, which the CLI deletes after the check.
+- The MCP tools that write files (`export_board_file`, `kicad_rules` and the platform tools with `saveTo`) are not marked read-only.
+
+### Fixed
+
+- `summonmade api --query` without `=` and `summonmade orders wait --timeout` without a number give a usage error.
+
 ## [0.1.5] - 2026-12-09
 
 ### Added

@@ -1,12 +1,8 @@
+import { count } from "./step";
 import type { FileCheck } from "./types";
 
-/**
- * PDF drawings: the %PDF- signature, the end marker, and the page count from the page tree when it
- * is readable without decompression.
- */
 export function checkPdf(bytes: Uint8Array): FileCheck {
-  const latin = { decode: latin1 };
-  const head = latin.decode(bytes.subarray(0, 1024));
+  const head = latin1(bytes.subarray(0, 1024));
   if (!head.includes("%PDF-"))
     return {
       ok: false,
@@ -17,11 +13,11 @@ export function checkPdf(bytes: Uint8Array): FileCheck {
       warnings: [],
     };
   const version = /%PDF-(\d\.\d)/.exec(head)?.[1];
-  const tail = latin.decode(bytes.subarray(Math.max(0, bytes.length - 4096)));
+  const tail = latin1(bytes.subarray(Math.max(0, bytes.length - 4096)));
   const problems: string[] = [];
   const warnings: string[] = [];
   if (!tail.includes("%%EOF")) problems.push("The PDF ends early. Upload the complete file.");
-  const text = latin.decode(bytes.length > 8 * 1024 * 1024 ? bytes.subarray(0, 8 * 1024 * 1024) : bytes);
+  const text = latin1(bytes.length > 8 * 1024 * 1024 ? bytes.subarray(0, 8 * 1024 * 1024) : bytes);
   if (/\/Encrypt\b/.test(text)) warnings.push("The PDF is protected. If it asks for a password, nobody can read the drawing; upload it without a password.");
   const pages = pageTreeCount(text) ?? (count(text, /\/Type\s*\/Page\b(?!s)/g) || undefined);
   return {
@@ -36,9 +32,8 @@ export function checkPdf(bytes: Uint8Array): FileCheck {
 }
 
 /**
- * The largest /Count of a page tree node: a /Type /Pages with the first /Count after it, or a /Count with the first
- * /Type /Pages after it, in the same stretch of text without a ">". Each stretch is read once, so the time grows
- * with the length of the text and not faster.
+ * The largest /Count of a page tree node: a /Type /Pages and the nearest /Count in the same stretch of text without
+ * a ">". Each stretch is read once, so the time grows linearly.
  */
 function pageTreeCount(text: string): number | undefined {
   let largest: number | undefined;
@@ -75,15 +70,7 @@ function pageTreeCount(text: string): number | undefined {
   return largest;
 }
 
-/** The count of the matches of a global pattern, without a list of the matches. */
-function count(text: string, pattern: RegExp) {
-  let found = 0;
-  pattern.lastIndex = 0;
-  while (pattern.exec(text)) found++;
-  return found;
-}
-
-/** Bytes as characters of the same code, in chunks small enough for the argument limit. */
+/** In chunks small enough for the argument limit of a call. */
 function latin1(bytes: Uint8Array) {
   let out = "";
   for (let at = 0; at < bytes.length; at += 32768) out += String.fromCharCode(...bytes.subarray(at, at + 32768));

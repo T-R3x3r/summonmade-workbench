@@ -5,18 +5,7 @@ import { guidePictures, Markdown } from "@summonmade/workbench-core/guide";
 import { PROCESSES, profile, profileLabel, type Rule } from "@summonmade/workbench-core/profile";
 import type { BoardDoc } from "@summonmade/pcb/model/types";
 import { systemOf, ThemeSelect, useThemeSetting, WindowButtons } from "./chrome";
-import { baseName, type DesignFile, type Host, joinPath, parentOf } from "./host";
-
-/**
- * The Summonmade Workbench. The person opens a folder; the list shows every design file in the
- * folder. Meshes, STEP, DXF, Gerber zips, BOM and placement files, and PDFs get the checks of the
- * standard factory profile, and meshes show in 3D. Boards (KiCad, board documents, Circuit JSON)
- * open in the PCB editor, which checks the board while the person edits and exports the
- * manufacturing files. Markdown files, such as the assembly guide, show with their pictures.
- *
- * The address names the view: #checks, #rules, or the path of a file in the folder, such as
- * #electronics/board.kicad_pcb.
- */
+import { baseName, type DesignFile, type DesktopHost, type Host, joinPath, parentOf } from "./host";
 
 const CHECKED_KINDS = new Set(["mesh", "step", "dxf", "gerber", "bom", "pdf"]);
 const BOARD_KINDS = new Set(["kicad-board", "board"]);
@@ -36,7 +25,6 @@ const KIND_ORDER = ["kicad-board", "board", "guide", "gerber", "bom", "mesh", "s
 const PICTURE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
 const ORDERS_URL = "https://summonmade.com/orders/";
 
-/** What a web page of a read-only folder shows when the person tries to change files, open another folder or order. */
 const READ_ONLY = "This example is read-only. Install the Summonmade Workbench to open, change and order your own designs.";
 
 type CheckState = { state: "running" } | { state: "done"; check: FileCheck } | { state: "error"; message: string };
@@ -44,7 +32,7 @@ type Page = "files" | "checks" | "rules";
 
 const SYSTEM = systemOf();
 
-// The PCB editor, the KiCad reader, the exports and the 3D view are the largest parts of the app; they load when a file needs them.
+// The largest parts of the app load when a file needs them.
 const PcbEditor = lazy(() => import("@summonmade/pcb/editor/react").then((m) => ({ default: m.PcbEditor })));
 const MeshView = lazy(() => import("./mesh-view").then((m) => ({ default: m.MeshView })));
 
@@ -59,7 +47,6 @@ function statusText(check: CheckState | undefined) {
   return check.check.warnings.length ? "warnings" : "passes";
 }
 
-/** The page and the file that the address names. */
 function placeOf(hash: string): { page: Page; rel?: string } {
   const value = decodeURIComponent(hash.replace(/^#/, ""));
   if (value === "checks" || value === "rules") return { page: value };
@@ -96,7 +83,6 @@ export function App({ host }: { host: Host }) {
     [host],
   );
 
-  /** Runs a step that opens a folder, then lists the folder. */
   const openWith = useCallback(
     async (step: () => Promise<string | undefined>) => {
       setError("");
@@ -114,8 +100,7 @@ export function App({ host }: { host: Host }) {
     void openWith(host.startFolder);
   }, [host, openWith]);
 
-  /** A step that needs the desktop app: the step runs there, and a web page shows the read-only sentence. */
-  const onDesktop = (step: (desktop: Extract<Host, { kind: "desktop" }>) => Promise<unknown>) => () => {
+  const onDesktop = (step: (desktop: DesktopHost) => Promise<unknown>) => () => {
     setNote("");
     if (host.kind === "desktop") void step(host).catch((e) => setError(message(e)));
     else setNote(READ_ONLY);
@@ -138,7 +123,6 @@ export function App({ host }: { host: Host }) {
     [host],
   );
 
-  // The checks page checks every file that has no result yet, one file after the other.
   useEffect(() => {
     if (page !== "checks") return;
     let live = true;
@@ -166,8 +150,6 @@ export function App({ host }: { host: Host }) {
     if (page === "files" && file && CHECKED_KINDS.has(file.kind) && !checksNow.current[file.path]) void runCheck(file);
   }, [page, file, runCheck]);
 
-  // The address follows the view once the folder is listed, and a new address (a link or the back
-  // button) changes the view.
   useEffect(() => {
     if (!folder) return;
     const hash = page === "files" ? (file ? `#${encodeURI(file.rel)}` : "") : `#${page}`;
@@ -453,7 +435,6 @@ function CheckResult({ check }: { check: FileCheck }) {
   );
 }
 
-/** A Markdown file with the pictures that it names in its folder. */
 function GuideView({ host, file }: { host: Host; file: DesignFile }) {
   const [guide, setGuide] = useState<{ source: string; pictures: Map<string, string> }>();
   const [error, setError] = useState("");
@@ -469,7 +450,6 @@ function GuideView({ host, file }: { host: Host; file: DesignFile }) {
         urls.push(url);
         return [rel, url];
       } catch {
-        // A picture that cannot be read shows as its Markdown text.
         return undefined;
       }
     };
@@ -523,27 +503,29 @@ function BoardView({ host, file, theme }: { host: Host; file: DesignFile; theme:
   const stem = stemOf(file.name);
   const folder = parentOf(file.path);
 
-  const save = async () => {
-    if (!current) return;
-    if (host.kind !== "desktop") return setNote(READ_ONLY);
+  const save = async (desktop: DesktopHost, doc: BoardDoc) => {
     const target = joinPath(folder, `${stem}.board.json`);
-    await host.writeText(target, `${JSON.stringify({ ...current, id: stem, name: current.name ?? stem }, null, 2)}\n`);
+    await desktop.writeText(target, `${JSON.stringify({ ...doc, id: stem, name: doc.name ?? stem }, null, 2)}\n`);
     setNote(`Saved ${baseName(target)}.`);
   };
 
-  const exportAll = async () => {
-    if (!current) return;
-    if (host.kind !== "desktop") return setNote(READ_ONLY);
+  const exportAll = async (desktop: DesktopHost, doc: BoardDoc) => {
     setNote("Writing the files.");
     const out = joinPath(folder, `${stem}-files`);
     const [{ exportFiles }, { zip }] = await Promise.all([import("@summonmade/pcb/export/files"), import("@summonmade/pcb/export/zip")]);
-    const result = await exportFiles(current.circuitJson, stem, current.parts);
-    for (const f of result.files) await host.writeText(joinPath(out, f.name), f.content);
+    const result = await exportFiles(doc.circuitJson, stem, doc.parts);
+    for (const f of result.files) await desktop.writeText(joinPath(out, f.name), f.content);
     const gerbers = result.files.filter((f) => f.name.startsWith("gerber/")).map((f) => ({ name: f.name.slice("gerber/".length), content: f.content }));
-    if (gerbers.length) await host.writeBytes(joinPath(out, `${stem}-gerber.zip`), zip(gerbers));
+    if (gerbers.length) await desktop.writeBytes(joinPath(out, `${stem}-gerber.zip`), zip(gerbers));
     const failed = result.steps.filter((s) => s.error);
-    setNote(failed.length ? `Wrote the files; ${failed.map((s) => s.name).join(", ")} failed.` : `Wrote ${result.files.length + (gerbers.length ? 1 : 0)} files to ${baseName(out)}.`);
-    await host.reveal(joinPath(out, gerbers.length ? `${stem}-gerber.zip` : (result.files[0]?.name ?? "")));
+    setNote(failed.length ? `Some files could not be written. ${failed.map((s) => s.name).join(", ")} failed. Check the board and export again.` : `Wrote ${result.files.length + (gerbers.length ? 1 : 0)} files to ${baseName(out)}.`);
+    await desktop.reveal(joinPath(out, gerbers.length ? `${stem}-gerber.zip` : (result.files[0]?.name ?? "")));
+  };
+
+  const write = (step: (desktop: DesktopHost, doc: BoardDoc) => Promise<void>) => () => {
+    if (!current) return;
+    if (host.kind !== "desktop") return setNote(READ_ONLY);
+    step(host, current).catch((e) => setNote(`The files could not be written (${message(e)}). Check that the folder can be written and try again.`));
   };
 
   if (error) return <p className="danger pad">This board could not be opened: {error}</p>;
@@ -560,10 +542,10 @@ function BoardView({ host, file, theme }: { host: Host; file: DesignFile; theme:
           height="100%"
           tools={
             <>
-              <button type="button" className="quiet" onClick={save}>
+              <button type="button" className="quiet" onClick={write(save)}>
                 Save board
               </button>
-              <button type="button" className="quiet" onClick={exportAll}>
+              <button type="button" className="quiet" onClick={write(exportAll)}>
                 Export files
               </button>
             </>

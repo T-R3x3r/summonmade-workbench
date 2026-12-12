@@ -5,12 +5,6 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { ThreeMFLoader } from "three/examples/jsm/loaders/3MFLoader.js";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 
-/**
- * A mesh file (STL or 3MF) in 3D, with z up as in CAD programs. The camera starts in the oblique
- * projection of the board view (one unit along x goes 60 right and 34 up on screen, along y 60 left
- * and 34 up, along z 70 up) and fits the part. Drag to turn, scroll to zoom.
- */
-
 const RIGHT = new THREE.Vector3(60, -60, 0).normalize();
 const UP = new THREE.Vector3(34, 34, 70).normalize();
 const BACK = new THREE.Vector3().crossVectors(RIGHT, UP).normalize();

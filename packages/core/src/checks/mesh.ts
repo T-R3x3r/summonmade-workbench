@@ -1,26 +1,17 @@
-/**
- * Measures of a triangle mesh: the bounding box, the enclosed volume and whether the mesh is closed.
- * A closed mesh has every edge in exactly two triangles; then the volume is the sum of the signed
- * volumes of the tetrahedra that each triangle forms with the origin.
- */
-
 export interface MeshMeasures {
   triangles: number;
   min: [number, number, number];
   max: [number, number, number];
-  /** Cubic millimetres, signed: negative when the faces point inward. */
+  /** Signed: negative when the faces point inward. */
   volume: number;
-  /** Edges in only one triangle: holes in the surface. */
+  /** Edges in only one triangle. */
   openEdges: number;
   /** Edges in more than two triangles. */
   sharedEdges: number;
   finite: boolean;
 }
 
-/**
- * Measures an indexed mesh. `positions` holds x, y, z of each vertex; `indices` holds three vertex
- * numbers per triangle. Without `edges`, the open and shared edges are not counted and are 0.
- */
+/** Without `edges`, openEdges and sharedEdges are 0. */
 export function measureMesh(positions: ArrayLike<number>, indices: ArrayLike<number>, edges = true): MeshMeasures {
   const vertexCount = positions.length / 3;
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
@@ -39,7 +30,6 @@ export function measureMesh(positions: ArrayLike<number>, indices: ArrayLike<num
   }
   let volume = 0;
   const triangles = indices.length / 3;
-  // Each edge is a number made of its two vertex numbers, the smaller first. Sorted, equal edges sit together.
   const keys = edges ? new Float64Array(indices.length) : undefined;
   let keyCount = 0;
   const addEdge = (p: number, q: number) => {
@@ -70,16 +60,11 @@ export function measureMesh(positions: ArrayLike<number>, indices: ArrayLike<num
   return { triangles, min, max, volume, openEdges, sharedEdges, finite };
 }
 
-/**
- * Joins equal vertices of a triangle soup (three vertices per triangle, as in STL) into an indexed mesh.
- * Vertices are equal when their three coordinates have the same bits. A hash table in a typed array
- * finds equal vertices; its hash has a random seed, so a file cannot be made to fill one slot.
- */
+/** Vertices with the same bits are one vertex. The hash has a random seed, so a file cannot be made to fill one slot. */
 export function indexSoup(soup: Float32Array) {
   const bits = new Uint32Array(soup.buffer, soup.byteOffset, soup.length);
   const count = soup.length / 3;
   const indices = new Uint32Array(count);
-  // For each joined vertex, the soup vertex that it came from.
   const first = new Uint32Array(count);
   const seed = (Math.random() * 0x100000000) >>> 0;
   const hash = (v: number) => {
@@ -89,7 +74,7 @@ export function indexSoup(soup: Float32Array) {
     return (h ^ (h >>> 15)) >>> 0;
   };
   const same = (a: number, b: number) => bits[a * 3] === bits[b * 3] && bits[a * 3 + 1] === bits[b * 3 + 1] && bits[a * 3 + 2] === bits[b * 3 + 2];
-  // Each slot holds 1 + the number of a joined vertex, or 0 when it is free. The table doubles when it is half full.
+  // A slot holds 1 + the number of a joined vertex, or 0 when free.
   let size = 1024;
   let table = new Uint32Array(size);
   let unique = 0;
@@ -131,17 +116,15 @@ export function indexSoup(soup: Float32Array) {
 
 export const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
 
-/** "52 × 30 × 12 mm" */
 export const formatSize = (size: number[]) => `${size.map((v) => round(v, v < 10 ? 2 : 1)).join(" × ")} mm`;
 
-/** The findings about a measured mesh that every mesh format shares. */
 export function meshFindings(m: MeshMeasures, scale: number) {
   const problems: string[] = [];
   const warnings: string[] = [];
   const size = [0, 1, 2].map((a) => (m.max[a] - m.min[a]) * scale);
   const volumeCm3 = (Math.abs(m.volume) * scale ** 3) / 1000;
   if (!m.triangles) problems.push("The file has no triangles. Export the part again.");
-  else if (!m.finite) problems.push("Some coordinates are not numbers. Export the part again.");
+  else if (!m.finite || !size.every(Number.isFinite) || !Number.isFinite(volumeCm3)) problems.push("Some coordinates or measurements are outside the numeric range. Export the part again.");
   else {
     if (m.openEdges)
       problems.push(

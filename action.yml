@@ -30,7 +30,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version: 22
 
@@ -46,7 +46,7 @@ runs:
           cli="$built"
         else
           version="${VERSION:-$(node -p "require(process.argv[1]).version" "$ACTION_PATH/packages/cli/package.json")}"
-          npm install --prefix "$RUNNER_TEMP/summonmade-cli" --no-audit --no-fund --loglevel error "summonmade@$version"
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/summonmade-cli" --no-audit --no-fund --loglevel error "summonmade@$version"
           cli="$RUNNER_TEMP/summonmade-cli/node_modules/summonmade/dist/summonmade.mjs"
         fi
         node "$cli" --version
@@ -63,7 +63,7 @@ runs:
         run=false
         if [ "$KICAD" = "true" ]; then
           run=true
-        elif [ "$KICAD" = "auto" ] && node "$SUMMONMADE_CLI" files list "$CHECK_PATH" --json | grep -q '"kind": "kicad-board"'; then
+        elif [ "$KICAD" = "auto" ] && node "$SUMMONMADE_CLI" files list --json -- "$CHECK_PATH" | grep '"kind": "kicad-board"' > /dev/null; then
           run=true
         fi
         echo "run=$run" >> "$GITHUB_OUTPUT"

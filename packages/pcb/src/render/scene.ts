@@ -1,13 +1,6 @@
-/**
- * Draws the PCB view of a board as SVG markup, one string per layer group. The page puts the groups
- * into its live view; the look tool puts them into a standalone SVG and renders a PNG.
- *
- * Coordinates are millimeters with y pointing down (Circuit JSON y is flipped). Every element carries
- * data-id (its Circuit JSON id), data-cmp (its footprint) and data-net (its net), so the page can
- * select and highlight elements with CSS. Colors come from the classes in theme.ts.
- */
+import type { Box } from "../model/grid";
+import { elementId, type NetIndex } from "../model/nets";
 import type { CircuitJson, El } from "../model/types";
-import type { NetIndex } from "../model/nets";
 
 export const LAYER_GROUPS = [
   "board",
@@ -25,23 +18,20 @@ export const LAYER_GROUPS = [
 ] as const;
 export type LayerGroup = (typeof LAYER_GROUPS)[number];
 
-export interface Box {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
+/**
+ * The layer groups as SVG markup in millimeters with y down. Every element carries data-id, data-cmp
+ * (its footprint) and data-net, so a page selects and highlights elements with CSS.
+ */
 export interface Scene {
   groups: Record<LayerGroup, string>;
-  /** Board bounds in view coordinates (y down). */
   bounds: Box;
-  /** Bounds of every footprint in view coordinates (y down), from its pads, silkscreen and courtyard. */
   components: Map<string, Box>;
 }
 
 const f = (v: number) => (Math.round(v * 1000) / 1000).toString();
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export const cssString = (s: string) => s.replace(/["\\]/g, "\\$&").replace(/[\n\r\f]/g, (c) => `\\${c.charCodeAt(0).toString(16)} `);
 type P = { x: number; y: number };
 
 const grow = (b: Box, x: number, y: number) => {
@@ -54,13 +44,7 @@ const emptyBox = (): Box => ({ minX: Infinity, minY: Infinity, maxX: -Infinity, 
 
 const polyPath = (pts: P[], close = true) => (pts.length ? `M${pts.map((p) => `${f(p.x)} ${f(-p.y)}`).join("L")}${close ? "Z" : ""}` : "");
 
-export interface SceneOptions {
-  nets?: NetIndex;
-  /** Draws the reference designators from the fabrication layer onto the silkscreen when true. */
-  showRefs?: boolean;
-}
-
-export function buildScene(cj: CircuitJson, opts: SceneOptions = {}): Scene {
+export function buildScene(cj: CircuitJson, opts: { nets?: NetIndex } = {}): Scene {
   const els = cj as El[];
   const out: Record<LayerGroup, string[]> = Object.fromEntries(LAYER_GROUPS.map((g) => [g, [] as string[]])) as unknown as Record<LayerGroup, string[]>;
   // Traces go below the pads of their layer, so a click on a pad reaches the pad and its footprint.
@@ -69,7 +53,7 @@ export function buildScene(cj: CircuitJson, opts: SceneOptions = {}): Scene {
   const bounds = emptyBox();
   const netOf = (id: string) => opts.nets?.netOfElement.get(id);
   const attrs = (e: El, extra = "") => {
-    const id = e[`${e.type}_id`] ?? "";
+    const id = elementId(e);
     const net = netOf(id);
     return `data-id="${esc(id)}"${e.pcb_component_id ? ` data-cmp="${esc(e.pcb_component_id)}"` : ""}${net ? ` data-net="${esc(net)}"` : ""}${extra}`;
   };
@@ -232,7 +216,7 @@ export function buildScene(cj: CircuitJson, opts: SceneOptions = {}): Scene {
         const cls = group.startsWith("silk") ? "silk" : group;
         const sw = f(e.stroke_width ?? (group === "courtyard" ? 0.05 : 0.12));
         const a = attrs(e);
-        if (e.route || e.outline || (e.type === "pcb_fabrication_note_path" && e.route)) {
+        if (e.route || e.outline) {
           const pts = (e.route ?? e.outline) as P[];
           out[group].push(`<path class="${cls}" ${a} d="${polyPath(pts, !!e.outline)}" stroke-width="${sw}"/>`);
           for (const p of pts) track(e, p.x, p.y);
@@ -246,9 +230,7 @@ export function buildScene(cj: CircuitJson, opts: SceneOptions = {}): Scene {
         } else if (e.type.endsWith("_circle") && e.center) {
           out[group].push(`<circle class="${cls}" ${a} cx="${f(e.center.x)}" cy="${f(-e.center.y)}" r="${f(e.radius)}" stroke-width="${sw}"/>`);
         } else if (e.type.endsWith("_text") && e.anchor_position && e.text) {
-          if (group === "fab" && !opts.showRefs) {
-            out.fab.push(text(e, "fab-text", a));
-          } else out[group].push(text(e, group === "fab" ? "fab-text" : "silk-text", a));
+          out[group].push(text(e, group === "fab" ? "fab-text" : "silk-text", a));
         }
         break;
       }
@@ -265,35 +247,31 @@ export function buildScene(cj: CircuitJson, opts: SceneOptions = {}): Scene {
   return { groups, bounds, components };
 }
 
-const ANCHORS: Record<string, [string, string]> = {
-  center: ["middle", "central"],
-  center_left: ["start", "central"],
-  center_right: ["end", "central"],
-  top_left: ["start", "hanging"],
-  top_center: ["middle", "hanging"],
-  top_right: ["end", "hanging"],
-  bottom_left: ["start", "alphabetic"],
-  bottom_center: ["middle", "alphabetic"],
-  bottom_right: ["end", "alphabetic"],
-};
+const ANCHORS = new Map<unknown, [string, string]>([
+  ["center", ["middle", "central"]],
+  ["center_left", ["start", "central"]],
+  ["center_right", ["end", "central"]],
+  ["top_left", ["start", "hanging"]],
+  ["top_center", ["middle", "hanging"]],
+  ["top_right", ["end", "hanging"]],
+  ["bottom_left", ["start", "alphabetic"]],
+  ["bottom_center", ["middle", "alphabetic"]],
+  ["bottom_right", ["end", "alphabetic"]],
+]);
 
 function text(e: El, cls: string, a: string) {
   const x = e.anchor_position.x;
   const y = -e.anchor_position.y;
   // Circuit JSON gives the height of the letters; the font size is larger by the cap height ratio.
   const size = (e.font_size ?? 1) / 0.72;
-  const [anchor, baseline] = ANCHORS[e.anchor_alignment ?? "center"] ?? ANCHORS.center;
+  const [anchor, baseline] = ANCHORS.get(e.anchor_alignment) ?? ["middle", "central"];
   const rot = e.ccw_rotation ?? 0;
   const mirror = e.layer === "bottom" || e.is_mirrored;
   const tr = [`translate(${f(x)} ${f(y)})`, rot ? `rotate(${f(-rot)})` : "", mirror ? "scale(-1 1)" : ""].filter(Boolean).join(" ");
   return `<text class="${cls}" ${a} transform="${tr}" font-size="${f(size)}" text-anchor="${anchor}" dominant-baseline="${baseline}">${esc(displayText(String(e.text)))}</text>`;
 }
 
-/**
- * The text that the views show. Text that repeats one group of three letters is a placeholder for the
- * order number of the factory; the views show "order number" there. The board data and the
- * manufacturing files keep the placeholder, so the factory still finds the place.
- */
+/** Text that repeats one group of three letters is the placeholder of the factory for its order number; the files keep the placeholder. */
 export function displayText(text: string): string {
   return /^([A-Za-z]{3})\1+$/.test(text.trim()) ? "order number" : text;
 }

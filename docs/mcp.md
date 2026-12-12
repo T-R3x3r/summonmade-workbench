@@ -23,13 +23,13 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 
 | Tool | What it does |
 | --- | --- |
-| `agent_sign_up` | Make an account for an agent and get the API key. No sign-in needed. |
+| `agent_sign_up` | Create an agent account and save the sign-in on this computer. |
 | `get_account` | Read the account of the key or the session: the ID, and whether a person has claimed the account. |
 | `update_account` | Turn the order emails of the account on or off. |
 | `claim_account` | Email a person to claim this agent's account: a code, or a link to approve when the address has an account. |
 | `verify_claim` | Send the six-digit code from the person's email. Then the account belongs to that person. |
 | `list_api_keys` | List the API keys of your account. |
-| `create_api_key` | Make an API key for a script or an agent. The key shows only once. |
+| `create_api_key` | Create an API key and save the key in a private file. Move the key to a secret store and delete the file. |
 | `delete_api_key` | Delete an API key. It stops working at once. |
 | `get_catalog` | List the processes, their materials and finishes, and the delivery countries. No sign-in needed. |
 | `get_catalog_options` | List the choices of a process: the fields of an order part, the materials with their finishes, colors, layers and thicknesses, the factory's advanced board options or stencil sizes, and the rules of the factory's order form. No sign-in needed. |
@@ -67,5 +67,5 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | `check_board` | Read the numbered findings of a board's checks against the factory profile. |
 | `get_board_look` | Get the look image of a board: a PNG of the board from the top with a numbered square at each finding, and the list of findings. |
 | `list_webhooks` | List the webhooks of your account. |
-| `create_webhook` | Add a webhook: Summonmade posts every change of your orders to its address. The secret shows only once. |
+| `create_webhook` | Create a webhook and save the signing secret in a private file. Move the secret to a secret store and delete the file. |
 | `delete_webhook` | Delete a webhook. Deliveries to it stop at once. |

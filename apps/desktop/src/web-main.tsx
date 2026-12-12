@@ -6,12 +6,9 @@ import { applyTheme } from "./chrome";
 import { webHost } from "./web";
 import "./app.css";
 
-/**
- * The Workbench on a web page, with a read-only folder that the same website serves. The root
- * element names the folder: <div id="root" data-folder="/examples/product/"></div>. The checks, the
- * PCB editor and the views run in the page, as in the desktop app.
- */
 const root = document.getElementById("root")!;
+const folder = new URL(root.dataset.folder ?? "./", location.href);
+if (folder.origin !== location.origin || folder.pathname.startsWith("//")) throw new Error("Choose a folder on this website.");
 
 setEditorAssets({ fontUrl: "https://summonmade.com/fonts/summonmade-sans-regular.woff2", fontFamily: "Summonmade Sans" });
 
@@ -19,6 +16,6 @@ applyTheme();
 
 createRoot(root).render(
   <StrictMode>
-    <App host={webHost(root.dataset.folder ?? "./")} />
+    <App host={webHost(folder.pathname)} />
   </StrictMode>,
 );

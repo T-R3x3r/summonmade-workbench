@@ -35,11 +35,10 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node ../../scripts/test.mjs packages/cli/test",
     "update-openapi": "node scripts/update-openapi.mjs"
   },
   "devDependencies": {

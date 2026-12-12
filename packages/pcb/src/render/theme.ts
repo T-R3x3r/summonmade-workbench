@@ -1,8 +1,3 @@
-/**
- * Colors of the PCB view for the light and the dark theme, and the CSS that applies them to the
- * classes of scene.ts. Copper of the top layer is copper-orange, copper of the bottom layer is blue,
- * silkscreen is the text color, and the selection uses the kraft accent of the brand.
- */
 export interface PcbColors {
   bg: string;
   board: string;
@@ -73,7 +68,6 @@ export const PCB_COLORS: Record<"light" | "dark", PcbColors> = {
   },
 };
 
-/** CSS for one theme, scoped to a selector. */
 export function pcbCss(c: PcbColors, scope: string, font = '"Summonmade Sans", sans-serif'): string {
   const s = (sel: string) => sel.split(",").map((p) => `${scope} ${p.trim()}`).join(",");
   return [
@@ -105,7 +99,6 @@ export function pcbCss(c: PcbColors, scope: string, font = '"Summonmade Sans", s
   ].join("\n");
 }
 
-/** Mixes two hex colors: t = 0 gives a, t = 1 gives b. */
 export function mixHex(a: string, b: string, t: number): string {
   const p = (h: string) => {
     const s = h.replace("#", "");
@@ -116,15 +109,13 @@ export function mixHex(a: string, b: string, t: number): string {
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Relative lightness of a hex color, 0 to 1. */
-export function lightness(hex: string): number {
+function lightness(hex: string): number {
   const s = hex.replace("#", "");
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
   return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
 }
 
-/** Colors of the real board: solder mask, copper under the mask, pad finish, silkscreen. */
-export interface BoardColors {
+interface BoardColors {
   mask: string;
   overCopper: string;
   pad: string;
@@ -133,7 +124,7 @@ export interface BoardColors {
   edge: string;
 }
 
-export const FINISH_COLORS = { gold: "#d6ae55", silver: "#c8ccd1", copper: "#c77b45" };
+const FINISH_COLORS = { gold: "#d6ae55", silver: "#c8ccd1", copper: "#c77b45" };
 
 export function boardColors(look: { mask: string; silk: string; finish: "gold" | "silver" | "copper" }): BoardColors {
   const light = lightness(look.mask) > 0.5;
@@ -148,10 +139,6 @@ export function boardColors(look: { mask: string; silk: string; finish: "gold" |
   };
 }
 
-/**
- * CSS that draws the board in its real colors (solder mask, copper under the mask, pad finish,
- * silkscreen) for the side `side`, scoped to a selector.
- */
 export function boardCss(c: BoardColors, scope: string, side: "top" | "bottom"): string {
   const s = (sel: string) => sel.split(",").map((p) => `${scope} ${p.trim()}`).join(",");
   return [

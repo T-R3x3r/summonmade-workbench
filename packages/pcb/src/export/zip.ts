@@ -1,7 +1,3 @@
-/**
- * A minimal ZIP writer: stored entries (no compression) with CRC-32, enough to hand a set of text
- * files to people as one download.
- */
 const table = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {

@@ -1,18 +1,27 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: the custom title bar, links in the browser and the file commands of the app. The folder dialog opens from the Rust side.",
+  "description": "The main window: the custom title bar, summonmade.com in the browser, a file in the file manager, and the file commands of the app. The folder dialog opens from the Rust side.",
   "windows": [
     "main"
   ],
   "permissions": [
-    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-is-maximized",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-close",
-    "opener:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://summonmade.com/orders/"
+        }
+      ]
+    },
     "snap-layout:default"
   ]
 }

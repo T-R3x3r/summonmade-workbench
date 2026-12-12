@@ -1,13 +1,8 @@
-/**
- * Edits of a board in Circuit JSON. Every edit returns a new array and leaves the input unchanged,
- * so the editor can keep each version for the history. Agents and people use the same functions.
- */
+import { elementId, type NetIndex } from "./nets";
 import type { CircuitJson, El } from "./types";
-import type { NetIndex } from "./nets";
 
 type P = { x: number; y: number };
 
-/** Moves and rotates every point of an element with a point function, and turns its rotation by `deg`. */
 function transformElement(e: El, fn: (p: P) => P, deg: number): El {
   const n: El = { ...e };
   const pt = (p: P) => ({ ...p, ...fn(p) });
@@ -56,11 +51,6 @@ export function componentCenter(cj: CircuitJson, id: string): P {
   return c ? { x: c.center.x, y: c.center.y } : { x: 0, y: 0 };
 }
 
-/**
- * Traces keep their place when a footprint moves, so their ends no longer touch its pads. The
- * links from those trace ends to the pads (start_pcb_port_id, end_pcb_port_id) go away too, so the
- * checks and the ratsnest see the open connection.
- */
 function unlinkTraces(cj: El[], id: string): El[] {
   const ports = new Set(cj.filter((e) => e.type === "pcb_port" && e.pcb_component_id === id).map((e) => e.pcb_port_id));
   return cj.map((e) => {
@@ -76,13 +66,11 @@ function unlinkTraces(cj: El[], id: string): El[] {
   });
 }
 
-/** Moves a footprint with its pads, holes, ports, silkscreen, courtyard and 3D model. Traces stay. */
 export function moveComponent(cj: CircuitJson, id: string, dx: number, dy: number): CircuitJson {
   const fn = (p: P) => ({ x: p.x + dx, y: p.y + dy });
   return unlinkTraces(cj as El[], id).map((e) => (belongsTo(e, id) || (e.type === "pcb_component" && e.pcb_component_id === id) ? transformElement(e, fn, 0) : e)) as CircuitJson;
 }
 
-/** Turns a footprint counterclockwise by `deg` degrees around the footprint center. */
 export function rotateComponent(cj: CircuitJson, id: string, deg: number): CircuitJson {
   const c = componentCenter(cj, id);
   const r = (deg * Math.PI) / 180;
@@ -95,17 +83,16 @@ export function rotateComponent(cj: CircuitJson, id: string, deg: number): Circu
 let counter = 0;
 const newId = (prefix: string) => `${prefix}_edit_${Date.now().toString(36)}_${counter++}`;
 
-export interface NewTrace {
+interface NewTrace {
   points: { x: number; y: number; layer: "top" | "bottom" }[];
   width: number;
   startPortId?: string;
   endPortId?: string;
   net?: string;
-  /** Size of the vias at a change of layer; 0.6 mm with a 0.3 mm drill when not given. */
   via?: { diameter: number; drill: number };
 }
 
-/** Adds a trace; a change of layer between two points becomes a via. */
+/** A change of layer between two points becomes a via. */
 export function addTrace(cj: CircuitJson, t: NewTrace, nets?: NetIndex): { cj: CircuitJson; id: string } {
   const id = newId("pcb_trace");
   const route: El[] = [];
@@ -127,12 +114,10 @@ export function addTrace(cj: CircuitJson, t: NewTrace, nets?: NetIndex): { cj: C
   return { cj: [...cj, trace, ...vias] as CircuitJson, id };
 }
 
-/** Removes elements by id. */
 export function removeElements(cj: CircuitJson, ids: Set<string>): CircuitJson {
-  return (cj as El[]).filter((e) => !ids.has(e[`${e.type}_id`])) as CircuitJson;
+  return (cj as El[]).filter((e) => !ids.has(elementId(e))) as CircuitJson;
 }
 
-/** Sets the width of every segment of a trace. */
 export function setTraceWidth(cj: CircuitJson, id: string, width: number): CircuitJson {
   return (cj as El[]).map((e) => (e.type === "pcb_trace" && e.pcb_trace_id === id ? { ...e, route: e.route.map((p: El) => (p.route_type === "wire" ? { ...p, width } : p)) } : e)) as CircuitJson;
 }

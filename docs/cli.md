@@ -41,6 +41,7 @@ summonmade login
 | Flag | What it does |
 | --- | --- |
 | `--api-key <key\|->` | Save an API key instead of the browser sign-in; - reads the key from standard input. |
+| `--no-open` | Print the sign-in link without opening a browser. |
 | `--url <address>` | The API address to keep, for example http://localhost:8787. |
 
 ### summonmade logout
@@ -157,7 +158,7 @@ API: `getCatalogOptions`.
 
 ### summonmade catalog search
 
-Search the factory catalog of mechanical and mechatronic parts: shafts, bearings, screws, profiles, pneumatics, motors, cables and more.
+Search the factory catalog of mechanical and mechatronic parts: linear shafts, bearings, screws, profiles, pneumatics, motors, cables and more. Order a part with the process catalog-part and the part number as the material.
 
 ```sh
 summonmade catalog search <query>
@@ -171,7 +172,7 @@ API: `searchCatalogParts`.
 
 ### summonmade catalog part
 
-Look up a part number (price, days to dispatch, stock) or a series code (parameters and part number templates) of the factory catalog.
+Look up a part number or a series code of the factory catalog. A part number gives the price for the quantity, the days to dispatch, the stock and whether an order can take the part. A series code gives the parameters and the templates of its part numbers.
 
 ```sh
 summonmade catalog part <number>

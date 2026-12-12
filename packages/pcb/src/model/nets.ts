@@ -1,21 +1,18 @@
-/**
- * Nets of a board: which pads, traces, vias and pours belong to which net, and which pads are
- * already joined by copper. The logical nets come from the source traces; the copper connections
- * come from the geometry of traces, vias, plated holes and pours.
- */
+import { type Box, Grid } from "./grid";
 import type { CircuitJson, El } from "./types";
 
 class UnionFind {
   parent = new Map<string, string>();
-  /** Every key that took part in a union. */
   known = new Set<string>();
   find(a: string): string {
-    let p = this.parent.get(a) ?? a;
-    if (p !== a) {
-      p = this.find(p);
-      this.parent.set(a, p);
+    let root = a;
+    for (let p = this.parent.get(root); p !== undefined && p !== root; p = this.parent.get(root)) root = p;
+    for (let x = a; x !== root; ) {
+      const next = this.parent.get(x)!;
+      this.parent.set(x, root);
+      x = next;
     }
-    return p;
+    return root;
   }
   union(a: string, b: string) {
     this.known.add(a);
@@ -26,10 +23,9 @@ class UnionFind {
   }
 }
 
-export interface NetInfo {
+interface NetInfo {
   id: string;
   name: string;
-  /** Every name of the net: one net can carry several labels, for example "+3V3" and "P3V3". */
   aliases?: string[];
   pcbPortIds: string[];
   sourceTraceIds: string[];
@@ -39,13 +35,11 @@ export interface NetIndex {
   nets: Map<string, NetInfo>;
   netOfPcbPort: Map<string, string>;
   netOfElement: Map<string, string>;
-  /** The net of each source_net_id. */
-  netOfSourceNet?: Map<string, string>;
+  netOfSourceNet: Map<string, string>;
 }
 
 export const elementId = (e: El): string => e[`${e.type}_id`] ?? "";
 
-/** Groups source ports and source nets into nets with the source traces that connect them. */
 export function buildNetIndex(cj: CircuitJson): NetIndex {
   const els = cj as El[];
   const uf = new UnionFind();
@@ -99,13 +93,11 @@ export function buildNetIndex(cj: CircuitJson): NetIndex {
   for (const net of nets.values()) if (!net.name) net.name = net.pcbPortIds.length ? `Net ${net.id.replace(/\D+/g, "")}` : net.id;
   const netOfSourceNet = new Map<string, string>();
   for (const id of netNames.keys()) netOfSourceNet.set(id, uf.find(id));
-  // Nets without ports (a name without pads) stay out of the list.
   for (const [id, net] of nets) if (!net.pcbPortIds.length && !net.sourceTraceIds.length) nets.delete(id);
   return { nets, netOfPcbPort, netOfElement, netOfSourceNet };
 }
 
-/** A pad of a port, with its bounding box and copper layers. */
-export interface PortPad {
+interface PortPad {
   pcbPortId: string;
   x: number;
   y: number;
@@ -156,10 +148,6 @@ function segmentDistance(px: number, py: number, ax: number, ay: number, bx: num
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-/**
- * Copper connections: returns, for every port, the id of the copper island it sits on. Two ports
- * with the same island id are joined by traces, vias, plated holes or a pour.
- */
 export function copperIslands(cj: CircuitJson, index: NetIndex): Map<string, string> {
   const els = cj as El[];
   const uf = new UnionFind();
@@ -171,7 +159,7 @@ export function copperIslands(cj: CircuitJson, index: NetIndex): Map<string, str
     if (list) list.push(owner);
     else points.set(k, [owner]);
   };
-  const segments: { layer: string; ax: number; ay: number; bx: number; by: number; owner: string }[] = [];
+  const segments: { layer: string; ax: number; ay: number; bx: number; by: number; owner: string; box: Box }[] = [];
   const ends: { layer: string; x: number; y: number; owner: string }[] = [];
   const vias: { x: number; y: number; r: number; owner: string }[] = [];
 
@@ -189,42 +177,36 @@ export function copperIslands(cj: CircuitJson, index: NetIndex): Map<string, str
       }
       addPoint(p.layer, p.x, p.y, id);
       const q = route[i + 1];
-      if (q && q.route_type === "wire" && q.layer === p.layer) segments.push({ layer: p.layer, ax: p.x, ay: p.y, bx: q.x, by: q.y, owner: id });
+      if (q && q.route_type === "wire" && q.layer === p.layer)
+        segments.push({ layer: p.layer, ax: p.x, ay: p.y, bx: q.x, by: q.y, owner: id, box: { minX: Math.min(p.x, q.x), minY: Math.min(p.y, q.y), maxX: Math.max(p.x, q.x), maxY: Math.max(p.y, q.y) } });
       if (i === 0 || i === route.length - 1 || route[i - 1]?.route_type === "via" || route[i + 1]?.route_type === "via") ends.push({ layer: p.layer, x: p.x, y: p.y, owner: id });
     }
   }
   for (const owners of points.values()) for (const o of owners.slice(1)) uf.union(owners[0], o);
 
-  // Trace ends that touch a pad, a via or another trace.
-  const CELL = 2;
-  const grid = new Map<string, number[]>();
-  segments.forEach((s, i) => {
-    for (let gx = Math.floor(Math.min(s.ax, s.bx) / CELL); gx <= Math.floor(Math.max(s.ax, s.bx) / CELL); gx++)
-      for (let gy = Math.floor(Math.min(s.ay, s.by) / CELL); gy <= Math.floor(Math.max(s.ay, s.by) / CELL); gy++) {
-        const k = `${gx}:${gy}`;
-        const list = grid.get(k);
-        if (list) list.push(i);
-        else grid.set(k, [i]);
-      }
-  });
+  const around = (x: number, y: number, r: number) => ({ minX: x - r, minY: y - r, maxX: x + r, maxY: y + r });
+  const segmentGrid = new Grid(segments);
+  const near = (x: number, y: number, r: number) => segmentGrid.query(around(x, y, r));
   const padList = [...pads.values()];
+  const padGrid = new Grid(padList.map((p) => ({ pad: p, box: { minX: p.x - p.halfW, minY: p.y - p.halfH, maxX: p.x + p.halfW, maxY: p.y + p.halfH } })));
   const inPad = (x: number, y: number, layer: string | undefined, slack: number) =>
-    padList.filter((p) => (!layer || p.layers.includes(layer)) && Math.abs(x - p.x) <= p.halfW + slack && Math.abs(y - p.y) <= p.halfH + slack);
+    padGrid
+      .query(around(x, y, slack))
+      .map((it) => it.pad)
+      .filter((p) => (!layer || p.layers.includes(layer)) && Math.abs(x - p.x) <= p.halfW + slack && Math.abs(y - p.y) <= p.halfH + slack);
   for (const end of ends) {
     for (const p of inPad(end.x, end.y, end.layer, 0.01)) uf.union(end.owner, p.pcbPortId);
-    for (const i of grid.get(`${Math.floor(end.x / CELL)}:${Math.floor(end.y / CELL)}`) ?? []) {
-      const s = segments[i];
+    for (const s of near(end.x, end.y, 0.01)) {
       if (s.layer === end.layer && s.owner !== end.owner && segmentDistance(end.x, end.y, s.ax, s.ay, s.bx, s.by) < 0.01) uf.union(end.owner, s.owner);
     }
   }
   for (const v of vias) {
     for (const p of inPad(v.x, v.y, undefined, 0)) uf.union(v.owner, p.pcbPortId);
-    for (const i of grid.get(`${Math.floor(v.x / CELL)}:${Math.floor(v.y / CELL)}`) ?? []) {
-      const s = segments[i];
+    for (const s of near(v.x, v.y, v.r)) {
       if (segmentDistance(v.x, v.y, s.ax, s.ay, s.bx, s.by) <= v.r) uf.union(v.owner, s.owner);
     }
   }
-  // A pour joins the pads, vias and traces of its own net that lie inside its outline.
+  // A pour joins the pads and vias of its own net inside the bounding box of its outline.
   for (const e of els) {
     if (e.type !== "pcb_copper_pour") continue;
     const net = index.netOfElement.get(e.pcb_copper_pour_id);
@@ -242,7 +224,7 @@ export function copperIslands(cj: CircuitJson, index: NetIndex): Map<string, str
   return islands;
 }
 
-export interface RatsnestLine {
+interface RatsnestLine {
   net: string;
   ax: number;
   ay: number;
@@ -250,7 +232,6 @@ export interface RatsnestLine {
   by: number;
 }
 
-/** Lines between copper islands of one net that still need a connection, shortest first (Prim). */
 export function ratsnest(cj: CircuitJson, index = buildNetIndex(cj)): RatsnestLine[] {
   const islands = copperIslands(cj, index);
   const pads = portPads(cj);
@@ -267,18 +248,24 @@ export function ratsnest(cj: CircuitJson, index = buildNetIndex(cj)): RatsnestLi
     }
     const list = [...groups.values()];
     if (list.length < 2) continue;
-    const joined = [list[0]];
-    const rest = list.slice(1);
+    let joined = list[0];
+    const rest = list.slice(1).map((group) => ({ group, d: Infinity, a: joined[0], b: group[0] }));
     while (rest.length) {
-      let best = { d: Infinity, i: 0, a: list[0][0], b: list[0][0] };
-      rest.forEach((g, i) => {
-        for (const a of joined.flat()) for (const b of g) {
+      let best = 0;
+      rest.forEach((edge, i) => {
+        for (const a of joined) for (const b of edge.group) {
           const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < best.d) best = { d, i, a, b };
+          if (d < edge.d) {
+            edge.d = d;
+            edge.a = a;
+            edge.b = b;
+          }
         }
+        if (edge.d < rest[best].d) best = i;
       });
-      joined.push(rest.splice(best.i, 1)[0]);
-      lines.push({ net: net.id, ax: best.a.x, ay: best.a.y, bx: best.b.x, by: best.b.y });
+      const [{ group, a, b }] = rest.splice(best, 1);
+      joined = group;
+      lines.push({ net: net.id, ax: a.x, ay: a.y, bx: b.x, by: b.y });
     }
   }
   return lines;

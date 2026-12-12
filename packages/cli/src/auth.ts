@@ -2,23 +2,12 @@ import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import type { OAuthTokens } from "./config";
 
-/**
- * Sign-in in the browser: OAuth 2.1 with PKCE (RFC 7636) and a loopback redirect (RFC 8252).
- *
- * The CLI reads the server's metadata at /.well-known/oauth-authorization-server, listens on a free
- * port of 127.0.0.1, and opens the authorization page. The client ID is the address of the CLI's
- * client ID metadata document on the server (/cli/oauth-client.json); a server without such
- * documents gets a dynamic client registration (RFC 7591) instead. The person signs in and allows
- * access; the browser comes back to the loopback address with a code, and the CLI trades the code and
- * the PKCE verifier for an access token and a refresh token.
- */
+const SCOPES = ["openid", "profile", "email", "offline_access", "orders:read", "orders:write"];
 
-export const SCOPES = ["openid", "profile", "email", "offline_access", "orders:read", "orders:write"];
-
-export interface AuthServer {
-  issuer: string;
+interface AuthServer {
   authorization_endpoint: string;
   token_endpoint: string;
   registration_endpoint?: string;
@@ -28,25 +17,30 @@ export interface AuthServer {
 
 export class AuthError extends Error {}
 
-const base64url = (bytes: Buffer) => bytes.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-export function pkcePair() {
-  const verifier = base64url(randomBytes(32));
-  const challenge = base64url(createHash("sha256").update(verifier).digest());
+function pkcePair() {
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
   return { verifier, challenge };
 }
 
-export async function discover(base: string): Promise<AuthServer> {
-  const response = await fetch(`${base}/.well-known/oauth-authorization-server`, { headers: { Accept: "application/json" } });
+async function discover(base: string): Promise<AuthServer> {
+  const response = await fetch(`${base}/.well-known/oauth-authorization-server`, { redirect: "error", signal: AbortSignal.timeout(30_000), headers: { Accept: "application/json" } });
   if (!response.ok) throw new AuthError(`${base} does not offer a browser sign-in (HTTP ${response.status}). Use summonmade login --api-key.`);
-  return (await response.json()) as AuthServer;
+  const server = (await response.json()) as AuthServer;
+  if (!server.authorization_endpoint || !server.token_endpoint) throw new AuthError("The server has no sign-in address. Check the API address.");
+  for (const endpoint of [server.authorization_endpoint, server.token_endpoint, server.registration_endpoint, server.revocation_endpoint]) {
+    if (endpoint && new URL(endpoint).origin !== new URL(base).origin)
+      throw new AuthError("The sign-in address belongs to a different server. Check the API address.");
+  }
+  return server;
 }
 
-/** Opens an address in the default browser. Failures are silent: the CLI prints the address too. */
+/** Failures are silent: the CLI prints the address too. Windows gets the full path, because a bare name runs a program of the current folder first. */
 export function openBrowser(url: string) {
+  if (!/^https?:\/\//i.test(url)) throw new AuthError("The browser needs an HTTP or HTTPS address. Check the server address.");
   const [command, args] =
     process.platform === "win32"
-      ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+      ? [join(process.env.SystemRoot ?? "C:\\Windows", "System32", "rundll32.exe"), ["url.dll,FileProtocolHandler", url]]
       : process.platform === "darwin"
         ? ["open", [url]]
         : ["xdg-open", [url]];
@@ -54,25 +48,25 @@ export function openBrowser(url: string) {
     const child = spawn(command, args, { stdio: "ignore", detached: true });
     child.on("error", () => {});
     child.unref();
-  } catch {
-    // The address is printed for the person to open.
-  }
+  } catch {}
 }
 
 async function form(url: string, fields: Record<string, string | undefined>) {
   const body = new URLSearchParams();
   for (const [key, value] of Object.entries(fields)) if (value !== undefined) body.set(key, value);
   const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body,
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!response.ok) throw new AuthError(String(data.error_description ?? data.error ?? `HTTP ${response.status}`));
+  if (!response.ok) throw new AuthError(`The server refused the sign-in (HTTP ${response.status}). Run summonmade login again.`);
   return data;
 }
 
-function tokensFrom(data: Record<string, unknown>, server: AuthServer, clientId: string, resource: string, previous?: OAuthTokens): OAuthTokens {
+function tokensFrom(data: Record<string, unknown>, server: Pick<AuthServer, "token_endpoint" | "revocation_endpoint">, clientId: string, resource: string, previous?: OAuthTokens): OAuthTokens {
   if (typeof data.access_token !== "string") throw new AuthError("The server sent no access token.");
   return {
     accessToken: data.access_token,
@@ -86,19 +80,10 @@ function tokensFrom(data: Record<string, unknown>, server: AuthServer, clientId:
   };
 }
 
-export interface LoginOptions {
-  /** Opens the authorization page; the default opens the browser. */
-  open?: (url: string) => void;
-  /** Prints a line for the person. */
-  log?: (line: string) => void;
-  /** How long to wait for the browser, in milliseconds. */
-  timeoutMs?: number;
-}
-
-export async function browserLogin(base: string, options: LoginOptions = {}): Promise<OAuthTokens> {
+export async function browserLogin(base: string, log: (line: string) => void, open: boolean): Promise<OAuthTokens> {
   const server = await discover(base);
   const { verifier, challenge } = pkcePair();
-  const state = base64url(randomBytes(16));
+  const state = randomBytes(16).toString("base64url");
   const resource = `${base}/mcp`;
   let resolveCode: (code: string) => void = () => {};
   let rejectCode: (error: Error) => void = () => {};
@@ -107,14 +92,13 @@ export async function browserLogin(base: string, options: LoginOptions = {}): Pr
     rejectCode = reject;
   });
   const listener = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    if (url.pathname !== "/callback") {
+    const url = URL.parse(request.url ?? "/", "http://127.0.0.1");
+    if (url?.pathname !== "/callback") {
       response.writeHead(404).end();
       return;
     }
     const error = url.searchParams.get("error");
     const ok = !error && url.searchParams.get("state") === state && url.searchParams.get("code");
-    // The server's page tells the person the result, in the design of the website.
     response.writeHead(302, { Location: `${base}/connect/done/${ok ? "" : "?status=stopped"}`, Connection: "close" }).end();
     if (ok) resolveCode(url.searchParams.get("code")!);
     else rejectCode(new AuthError(error ? `The sign-in stopped: ${url.searchParams.get("error_description") ?? error}.` : "The sign-in answer did not match. Try again."));
@@ -126,6 +110,8 @@ export async function browserLogin(base: string, options: LoginOptions = {}): Pr
     if (!(server.client_id_metadata_document_supported && base.startsWith("https://"))) {
       if (!server.registration_endpoint) throw new AuthError(`${base} has no client registration. Use summonmade login --api-key.`);
       const response = await fetch(server.registration_endpoint, {
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -154,9 +140,9 @@ export async function browserLogin(base: string, options: LoginOptions = {}): Pr
       resource,
     }))
       authorize.searchParams.set(key, value);
-    (options.log ?? console.error)(`Opening the sign-in page. If the browser does not open, go to:\n${authorize}`);
-    (options.open ?? openBrowser)(authorize.toString());
-    const timeout = setTimeout(() => rejectCode(new AuthError("The sign-in took too long. Run summonmade login again.")), options.timeoutMs ?? 300_000);
+    log(`${open ? "Opening the sign-in page. If the browser does not open, go to:" : "Open this link to sign in."}\n${authorize}`);
+    if (open) openBrowser(authorize.toString());
+    const timeout = setTimeout(() => rejectCode(new AuthError("The sign-in took too long. Run summonmade login again.")), 300_000);
     try {
       const received = await code;
       const data = await form(server.token_endpoint, {
@@ -177,7 +163,6 @@ export async function browserLogin(base: string, options: LoginOptions = {}): Pr
   }
 }
 
-/** New tokens from the refresh token. */
 export async function refreshTokens(tokens: OAuthTokens): Promise<OAuthTokens> {
   if (!tokens.refreshToken) throw new AuthError("The sign-in has expired. Run summonmade login.");
   const data = await form(tokens.tokenEndpoint, {
@@ -186,10 +171,10 @@ export async function refreshTokens(tokens: OAuthTokens): Promise<OAuthTokens> {
     client_id: tokens.clientId,
     resource: tokens.resource,
   });
-  return tokensFrom(data, { issuer: "", authorization_endpoint: "", token_endpoint: tokens.tokenEndpoint, revocation_endpoint: tokens.revocationEndpoint }, tokens.clientId, tokens.resource, tokens);
+  return tokensFrom(data, { token_endpoint: tokens.tokenEndpoint, revocation_endpoint: tokens.revocationEndpoint }, tokens.clientId, tokens.resource, tokens);
 }
 
-/** Ends the refresh token on the server. Failures are silent: the local tokens go in any case. */
+/** Failures are silent: the local tokens go in any case. */
 export async function revokeTokens(tokens: OAuthTokens) {
   if (!tokens.revocationEndpoint || !tokens.refreshToken) return;
   await form(tokens.revocationEndpoint, { token: tokens.refreshToken, token_type_hint: "refresh_token", client_id: tokens.clientId }).catch(() => undefined);

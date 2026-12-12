@@ -1,14 +1,3 @@
-/**
- * The 3D view of a board with three.js, in the materials of the real board: a glossy solder mask in
- * the chosen color with the copper faintly raised under the mask, metal pads (gold for ENIG, silver
- * for HASL), matte silkscreen, the FR-4 core at the edge, plated hole barrels, and the KiCad 3D
- * models of the parts (VRML), else a box over the pads. Room lighting (RoomEnvironment through a
- * PMREM), neutral tone mapping and a soft shadow on the ground under the board.
- *
- * The camera starts in a fixed oblique projection (a unit along the board's x axis goes
- * 60 right and 34 up on screen, along y 60 left and 34 up, height 70 up). A change of the board
- * options builds the board again and keeps the camera.
- */
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -20,9 +9,6 @@ import { boardColors } from "../../render/theme";
 import { editorAssets } from "./assets";
 import { useEditor, useStore } from "./store";
 
-const modelUrl = (file: string) => editorAssets().modelUrl?.(file);
-
-/** The start projection: screen right and screen up in board coordinates (x right-back, y left-back, z up). */
 const RIGHT = new THREE.Vector3(60, -60, 0).normalize();
 const UP = new THREE.Vector3(34, 34, 70).normalize();
 const BACK = new THREE.Vector3().crossVectors(RIGHT, UP).normalize();
@@ -30,7 +16,7 @@ const BACK = new THREE.Vector3().crossVectors(RIGHT, UP).normalize();
 const FR4 = "#cdbf86";
 
 let fontData: Promise<string> | undefined;
-/** The silkscreen font as a data address, or "" without a font. */
+/** An SVG drawn into a canvas loads no outside files, so the font goes in as a data address. */
 const embeddedFont = () => {
   const url = editorAssets().fontUrl;
   if (!url) return Promise.resolve("");
@@ -47,7 +33,6 @@ const embeddedFont = () => {
     .catch(() => ""));
 };
 
-/** Renders an SVG of one side of the board to a canvas. */
 async function paint(scene: Scene, side: "top" | "bottom", width: number, css: string, font: string): Promise<HTMLCanvasElement> {
   const b = scene.bounds;
   const bw = b.maxX - b.minX;
@@ -78,23 +63,17 @@ function texture(canvas: HTMLCanvasElement, scene: Scene, color: boolean): THREE
   const tex = new THREE.CanvasTexture(canvas);
   if (color) tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  // The caps of the board use x and y in millimeters as texture coordinates. Scene y points down,
-  // so the bottom row of the image is the board's y = -maxY.
+  // The caps use board millimeters as texture coordinates; scene y points down.
   tex.repeat.set(1 / bw, 1 / bh);
   tex.offset.set(-b.minX / bw, b.maxY / bh);
   return tex;
 }
 
-/**
- * The material of one side: color (mask, copper under the mask, pads, silkscreen), a surface map
- * (red: clearcoat of the mask, green: roughness, blue: metal) and a height map of the copper.
- */
 async function sideMaterial(scene: Scene, look: BoardLook, side: "top" | "bottom", width: number): Promise<THREE.MeshPhysicalMaterial> {
   const c = boardColors(look);
   const font = await embeddedFont();
   const gold = look.finish === "gold";
   const colorCss = `.board-fill{fill:${c.mask}}.pour{fill:${c.overCopper}}.trace{stroke:${c.overCopper}}.pad{fill:${c.pad}}.via{fill:${c.overCopper}}.drill{fill:#141414}.silk{stroke:${c.silk}}.silk.filled{fill:${c.silk}}.silk-text{fill:${c.silk}}`;
-  // Mask: clearcoat 1, rough 0.42; pads: no clearcoat, metal, smooth; silkscreen: matte ink.
   const surfaceCss = `.board-fill,.pour,.via{fill:rgb(255,107,0)}.trace{stroke:rgb(255,107,0)}.pad{fill:rgb(0,${gold ? 56 : 82},255)}.drill{fill:rgb(0,255,0)}.silk{stroke:rgb(0,235,0)}.silk.filled,.silk-text{fill:rgb(0,235,0)}`;
   const bumpCss = `.board-fill{fill:#000}.pour,.via{fill:#8c8c8c}.trace{stroke:#8c8c8c}.pad{fill:#a0a0a0}.drill{fill:#000}.silk{stroke:#d0d0d0}.silk.filled,.silk-text{fill:#d0d0d0}`;
   const [color, surface, bump] = await Promise.all([paint(scene, side, width, colorCss, font), paint(scene, side, width, surfaceCss, font), paint(scene, side, width, bumpCss, font)]);
@@ -116,7 +95,7 @@ async function sideMaterial(scene: Scene, look: BoardLook, side: "top" | "bottom
 const vrml = new Map<string, Promise<THREE.Group | null>>();
 function loadModel(file: string) {
   if (!vrml.has(file)) {
-    const url = modelUrl(file);
+    const url = editorAssets().modelUrl?.(file);
     vrml.set(
       file,
       url
@@ -168,7 +147,6 @@ function outlineOf(els: El[]): { x: number; y: number }[] {
   ];
 }
 
-/** A soft shadow on the ground: the board outline, blurred, on a plane under the board. */
 function groundShadow(outline: { x: number; y: number }[], z: number, dark: boolean): THREE.Mesh {
   const xs = outline.map((p) => p.x);
   const ys = outline.map((p) => p.y);
@@ -220,7 +198,6 @@ async function buildBoard(doc: BoardDoc, look: BoardLook, cj: CircuitJson, group
       shape.holes.push(hole);
       barrels.push({ x: e.x, y: e.y, r: e.hole_diameter / 2 });
     } else if (e.type === "pcb_plated_hole" && e.hole_width && e.hole_height) {
-      // A slot: a stadium cut through the board.
       const w = e.hole_width;
       const h = e.hole_height;
       const r = Math.min(w, h) / 2;
@@ -241,7 +218,6 @@ async function buildBoard(doc: BoardDoc, look: BoardLook, cj: CircuitJson, group
   core.position.z = -t * 0.48;
   core.castShadow = true;
   group.add(core);
-  // Thin bands of solder mask at the top and the bottom of the edge.
   const band = (z: number) => {
     const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: t * 0.02, bevelEnabled: false, curveSegments: 16 }), [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshPhysicalMaterial({ color: look.mask, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.15 })]);
     m.position.z = z;
@@ -263,7 +239,6 @@ async function buildBoard(doc: BoardDoc, look: BoardLook, cj: CircuitJson, group
   bottomMesh.receiveShadow = true;
   group.add(topMesh, bottomMesh);
 
-  // Plated barrels of vias and round plated holes, in the pad finish.
   if (barrels.length) {
     const geo = new THREE.CylinderGeometry(1, 1, t, 20, 1, true);
     geo.rotateX(Math.PI / 2);
@@ -274,7 +249,6 @@ async function buildBoard(doc: BoardDoc, look: BoardLook, cj: CircuitJson, group
     group.add(inst);
   }
 
-  // Parts
   const sources = new Map(els.filter((e) => e.type === "source_component").map((e) => [e.source_component_id, e]));
   const partsByRef = new Map(doc.parts.map((p) => [p.ref, p]));
   const padsByCmp = new Map<string, El[]>();
@@ -292,6 +266,7 @@ async function buildBoard(doc: BoardDoc, look: BoardLook, cj: CircuitJson, group
         const model = m ? await loadModel(m.file) : null;
         if (model && m) {
           const inner = model.clone();
+          // KiCad VRML models are in units of 0.1 inch.
           inner.scale.set(2.54 * m.scale[0], 2.54 * m.scale[1], 2.54 * m.scale[2]);
           inner.rotation.set(THREE.MathUtils.degToRad(-m.rotate[0]), THREE.MathUtils.degToRad(-m.rotate[1]), THREE.MathUtils.degToRad(-m.rotate[2]), "ZYX");
           inner.position.set(m.offset[0], m.offset[1], m.offset[2]);
@@ -347,7 +322,6 @@ export function Board3D() {
   const look = core.look;
   const lookKey = JSON.stringify(look);
 
-  // Renderer, camera and lights: once per mount.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -364,7 +338,6 @@ export function Board3D() {
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
     scene.environmentIntensity = 0.75;
-    // A key light from the upper left, for shadows of the parts.
     const sun = new THREE.DirectionalLight(0xffffff, 1.3);
     sun.position.set(-0.471, -0.108, 0.875).multiplyScalar(300);
     sun.castShadow = true;
@@ -434,7 +407,6 @@ export function Board3D() {
         group = next;
         scene.add(group);
         bounds = r.bounds;
-        // The key light covers the board for its shadow map.
         const center = bounds.getCenter(new THREE.Vector3());
         const radius = bounds.getSize(new THREE.Vector3()).length() / 2;
         sun.target.position.copy(center);
@@ -470,7 +442,6 @@ export function Board3D() {
     };
   }, [store]);
 
-  // A new board version, new options or a new theme build the board again; the camera stays.
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -479,7 +450,7 @@ export function Board3D() {
     }
     delete hostRef.current?.dataset.ready;
     api.current?.build();
-  }, [doc.circuitJson, lookKey, theme, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc.circuitJson, lookKey, theme, rev]);
 
   return (
     <div className="three-stage">

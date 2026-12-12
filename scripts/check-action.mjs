@@ -1,15 +1,6 @@
-/**
- * The checks of the Summonmade GitHub Action (action.yml): `summonmade check` on the folder,
- * `summonmade board check` on every board file in the folder, and `summonmade kicad drc` on every
- * KiCad board when KICAD is true. Writes the job summary, one annotation for each problem and the
- * step output `result` (pass, warn, fail or skip). The exit code is 1 when the job must fail.
- *
- * Environment: SUMMONMADE_CLI (the path of summonmade.mjs), CHECK_PATH, FAIL_ON (fail or warn),
- * KICAD (true or false), and GITHUB_STEP_SUMMARY and GITHUB_OUTPUT of the runner.
- */
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 const cli = process.env.SUMMONMADE_CLI;
 const folder = process.env.CHECK_PATH || ".";
@@ -18,7 +9,7 @@ const kicad = process.env.KICAD === "true";
 const MAX_ANNOTATIONS = 50;
 
 function summonmade(...args) {
-  const run = spawnSync(process.execPath, [cli, ...args, "--json", "--no-color"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const run = spawnSync(process.execPath, [cli, "--json", "--no-color", "--", ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   try {
     return JSON.parse(run.stdout);
   } catch {
@@ -26,7 +17,7 @@ function summonmade(...args) {
   }
 }
 
-const slash = (path) => path.replace(/\\/g, "/");
+const slash = (path) => path.split(sep).join("/");
 const statusOf = (problems, warnings) => (problems.length ? "fail" : warnings.length ? "warn" : "pass");
 const failed = (check, file, error) => ({ check, file, status: "fail", summary: error.message, problems: [error.message], warnings: [] });
 
@@ -75,28 +66,28 @@ let annotations = 0;
 for (const row of rows)
   for (const [level, messages] of [["error", row.problems], ["warning", row.warnings]])
     for (const message of messages)
-      if (annotations++ < MAX_ANNOTATIONS) console.log(`::${level} file=${escape(row.file)},title=${escape(`Summonmade ${row.check.toLowerCase()} check`)}::${escape(message)}`);
+      if (annotations++ < MAX_ANNOTATIONS) console.log(`::${level} file=${escape(row.file).replace(/:/g, "%3A").replace(/,/g, "%2C")},title=${escape(`Summonmade ${row.check.toLowerCase()} check`)}::${escape(message)}`);
 
-const cell = (text) => String(text).replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
-const profile = summonmade("profile", "--process", "pcb").profile?.label ?? "standard";
+const cell = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/`/g, "&#96;").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
+const profile = summonmade("profile").profile?.label ?? "standard";
 const list = (title, key) => {
-  const lines = rows.flatMap((r) => r[key].map((m) => `- \`${r.file}\` (${r.check}): ${cell(m)}`));
+  const lines = rows.flatMap((r) => r[key].map((m) => `- \`${cell(r.file)}\` (${r.check}): ${cell(m)}`));
   return lines.length ? [`### ${title}`, "", ...lines, ""] : [];
 };
 const summary = [
   `## Summonmade checks: ${result}`,
   "",
   rows.length
-    ? `${rows.length} checks of \`${slash(folder)}\` against the factory profile ${profile}: ${count("pass")} pass, ${count("warn")} warn, ${count("fail")} fail.`
-    : `\`${slash(folder)}\` has no design files to check: meshes, STEP, DXF, Gerber zips, BOM and placement files, PDF drawings or boards.`,
+    ? `${rows.length} checks of \`${cell(slash(folder))}\` against the factory profile ${profile}: ${count("pass")} pass, ${count("warn")} warn, ${count("fail")} fail.`
+    : `\`${cell(slash(folder))}\` has no design files to check: meshes, STEP, DXF, Gerber zips, BOM and placement files, PDF drawings or boards.`,
   "",
   ...(rows.length ? ["| Check | File | Result | Summary |", "| --- | --- | --- | --- |", ...rows.map((r) => `| ${r.check} | \`${cell(r.file)}\` | ${r.status} | ${cell(r.summary)} |`), ""] : []),
   ...list("What the factory cannot make", "problems"),
   ...list("What to look at", "warnings"),
 ].join("\n");
 
-console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+else console.log(summary);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `result=${result}\n`);
 if (result === "fail" || (result === "warn" && failOn === "warn")) {
   console.log(`::error title=Summonmade checks::The checks ${result === "fail" ? "found parts that the factory cannot make" : "found warnings, and fail-on is warn"}. See the job summary.`);

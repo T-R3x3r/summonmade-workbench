@@ -23,8 +23,10 @@ Every file in this repository is public, and so is every commit message.
    source page, a quote and the date read. See `docs/factory-profile.md`.
 4. **The CLI installs with no dependencies.** esbuild puts every runtime package into the bundle, so
    `packages/cli/package.json` keeps `dependencies` empty.
-5. **Tests guard behaviour.** A fix or a new check comes with a test that fails without the change.
-   Change a test only when the behaviour it checks changes on purpose.
+5. **Integration tests only.** A test runs the built CLI, its MCP server or the desktop app through
+   their public interface, on real files. No unit tests and no mocks of our own code. A fix comes
+   with an integration test that fails without the change. Change a test only when the behaviour it
+   checks changes on purpose.
 6. **Comments describe the code as it is,** never the history of a change. Keep them few.
 7. **Apache-2.0 compatible code only.** Code under a license that conflicts with Apache-2.0, such as
    the AGPL, never comes into this repository, also not as a copied snippet.
@@ -47,15 +49,15 @@ The packages export TypeScript source, so there is no build step between them.
 
 ## Commands
 
-Node.js 20 or newer. The desktop app also needs Rust 1.90 or newer and the
+Node.js 22 or newer. The desktop app also needs Rust 1.90 or newer and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/) of your system.
 
 ```
 npm ci
 npm run lint                     Biome
 npm run typecheck
-npm test                         bundles each *.test.ts and runs the file with the Node.js test runner
-npm run build && npm run smoke   the CLI bundle, then a smoke test of the CLI and the MCP server
+npm test                         build the CLI and run the CLI and MCP integration tests with Node.js
+npm run build                    build the CLI bundle
 node scripts/docs.mjs --check    the docs match the code
 npm run desktop                  the desktop app in development
 npm run update-openapi --workspace summonmade    refresh the copy of the API description

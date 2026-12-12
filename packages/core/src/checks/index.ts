@@ -7,11 +7,6 @@ import { checkStep } from "./step";
 import { checkStl } from "./stl";
 import { check3mf } from "./threemf";
 
-/**
- * The check of every uploaded file. Each format has its own reader; the result says what the file
- * holds (sizes, layers, columns), what blocks the order, and what to look at. A reader that fails
- * unexpectedly gives a failed check with the reason, never an error for the upload.
- */
 export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCheck> {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
   if (!bytes.length)

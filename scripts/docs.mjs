@@ -1,12 +1,3 @@
-/**
- * Writes the reference pages of the CLI and the MCP server (docs/cli.md and docs/mcp.md) from the
- * command table and the tool list in packages/cli.
- *
- *   node scripts/docs.mjs           write the pages
- *   node scripts/docs.mjs --check   exit 1 when a page is out of date
- *   node scripts/docs.mjs --site <folder>   also write the docs pages of summonmade.com (commands.md and
- *                                          mcp-tools.md); with --check, check them
- */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -22,10 +13,9 @@ await build({
   bundle: true,
   platform: "node",
   format: "esm",
-  target: "node20",
+  target: "node22",
   logLevel: "error",
   alias: { zod: zod3 },
-  define: { __SUMMONMADE_VERSION__: JSON.stringify("docs") },
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
 });
 const { cliReference, mcpReference } = await import(pathToFileURL(bundle).href);
@@ -45,7 +35,6 @@ ${mcpReference()}
 `,
 };
 
-// The docs of summonmade.com have the same references as pages of their own.
 const siteIndex = process.argv.indexOf("--site");
 const site = siteIndex > 0 ? process.argv[siteIndex + 1] : undefined;
 if (siteIndex > 0 && !site) {
@@ -82,7 +71,7 @@ for (const [path, text] of Object.entries(pages)) {
   if (current === text) continue;
   if (check) {
     stale++;
-    console.error(`${path} is out of date. Run node scripts/docs.mjs.`);
+    console.error(`${path} is out of date. Run the same command without --check.`);
   } else {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);

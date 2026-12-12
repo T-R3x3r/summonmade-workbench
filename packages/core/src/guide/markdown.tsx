@@ -1,23 +1,19 @@
 import { Fragment, type ReactNode } from "react";
 
 /**
- * A small, safe Markdown renderer for assembly guides. It builds React elements, never HTML
- * strings, so any HTML in the text shows as text. Blocks: headings, paragraphs, numbered steps,
- * lists (nested by indentation), quotes, code blocks, tables and rules. Inline: bold, italic, code,
- * links and images. Links and images take only http(s), mailto (links only), site paths and
- * anchors; any other address shows as text. A site path with a backslash shows as text, because
- * browsers read "/\host" as another site. With `remoteImages` false, an image from another host
- * shows as a link, so that the host does not see the reader. An image with a relative path, such as
- * a picture in the folder of the guide, shows only through the `picture` function of the caller.
+ * The renderer builds React elements, never HTML strings, so HTML in a guide shows as text. Addresses other than
+ * http(s), mailto, site paths and anchors show as text; a site path with a backslash too, because browsers read
+ * "/\host" as another site. With `remoteImages` false, an image from another host shows as a link, so that the host
+ * does not see the reader.
  */
 
 type Options = { remoteImages: boolean; picture?: (path: string) => string | undefined };
 
-/** A relative path inside the folder of the guide: no scheme, no leading slash, no backslash and no "..". */
+/** Inside the folder of the guide: no scheme, no leading slash, no backslash and no "..". */
 const relativePath = /^(?![a-z][a-z0-9+.-]*:)(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[^\s\\]+$/i;
 const imagePattern = /!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"([^"]*)")?\s*\)/;
 
-/** The relative paths of the pictures in a guide, for a caller that loads them before it renders the guide. */
+/** For a caller that loads the pictures before it renders the guide. */
 export function guidePictures(source: string): string[] {
   const found = new Set<string>();
   for (const m of source.matchAll(new RegExp(imagePattern, "g"))) if (relativePath.test(m[2])) found.add(m[2]);
@@ -37,7 +33,7 @@ function safeUrl(raw: string, image = false) {
   return null;
 }
 
-/** The end of an emphasis that starts before `from`: the next marker after a non-space character. */
+/** The next marker after a non-space character. */
 function closing(src: string, from: number, marker: string) {
   for (let i = src.indexOf(marker, from); i >= 0; i = src.indexOf(marker, i + 1)) {
     if (i > from && !/\s/.test(src[i - 1]) && (marker.length === 2 || src[i + 1] !== marker)) return i;

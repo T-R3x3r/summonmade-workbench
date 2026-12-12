@@ -1,12 +1,5 @@
 import document from "../openapi.json";
 
-/**
- * The operations of the summonmade.com API, read from a copy of https://summonmade.com/openapi.json
- * (openapi.json in this package; scripts/update-openapi.mjs refreshes the copy). The CLI commands and
- * the MCP tools are built from these operations, so their parameters, bodies and help texts match
- * the API.
- */
-
 export interface JsonSchema {
   type?: string | string[];
   description?: string;
@@ -21,7 +14,7 @@ export interface JsonSchema {
   [key: string]: unknown;
 }
 
-export interface Param {
+interface Param {
   name: string;
   in: "path" | "query";
   required: boolean;
@@ -35,12 +28,8 @@ export interface Operation {
   path: string;
   summary: string;
   description?: string;
-  /** The group of the operation: orders, designs, keys, webhooks, agents, account, catalog. */
-  tag: string;
   params: Param[];
-  /** A JSON body with its schema, a raw file, or no body. */
   body?: { kind: "json"; schema: JsonSchema } | { kind: "binary" };
-  /** True when the API answers with a file instead of JSON. */
   binaryResponse: boolean;
 }
 
@@ -48,7 +37,6 @@ interface RawOperation {
   operationId: string;
   summary: string;
   description?: string;
-  tags?: string[];
   parameters?: { name: string; in: string; required?: boolean; description?: string; schema: JsonSchema }[];
   requestBody?: { content: Record<string, { schema: JsonSchema }> };
   responses: Record<string, { content?: Record<string, unknown> }>;
@@ -56,8 +44,8 @@ interface RawOperation {
 
 const schemas = (document as unknown as { components: { schemas: Record<string, JsonSchema> } }).components.schemas;
 
-/** A schema with every `$ref` replaced by the schema it names. A reference to itself becomes `{}`. */
-export function deref(schema: JsonSchema, seen: string[] = []): JsonSchema {
+/** A reference to a schema that is being replaced becomes `{}`. */
+function deref(schema: JsonSchema, seen: string[] = []): JsonSchema {
   if (Array.isArray(schema)) return schema.map((item) => deref(item, seen)) as unknown as JsonSchema;
   if (!schema || typeof schema !== "object") return schema;
   if (typeof schema.$ref === "string") {
@@ -82,7 +70,6 @@ function toOperation(method: string, path: string, raw: RawOperation): Operation
     path,
     summary: raw.summary,
     description: raw.description,
-    tag: raw.tags?.[0] ?? path.split("/")[3] ?? "",
     params: (raw.parameters ?? [])
       .filter((p) => p.in === "path" || p.in === "query")
       .map((p) => ({ name: p.name, in: p.in as Param["in"], required: Boolean(p.required), description: p.description, schema: deref(p.schema) })),
@@ -101,5 +88,4 @@ export function operation(id: string): Operation {
   return found;
 }
 
-/** The version of the API document that this copy was made from. */
 export const apiVersion = (document as { info: { version: string } }).info.version;

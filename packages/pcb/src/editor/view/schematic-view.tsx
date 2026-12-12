@@ -1,10 +1,7 @@
-/**
- * The schematic view: circuit-to-svg draws the schematic of the Circuit JSON in the colors of the
- * Summonmade theme; the view adds pan and zoom and selects the part that the PCB view selects.
- */
 import { convertCircuitJsonToSchematicSvg } from "circuit-to-svg";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { El } from "../../model/types";
+import { cssString } from "../../render/scene";
 import { useEditor, useStore } from "./store";
 
 const COLORS = {
@@ -27,8 +24,7 @@ export function SchematicView() {
   const { svg, ms } = useMemo(() => {
     const t = performance.now();
     const c = COLORS[theme];
-    // Symbols imported from KiCad carry the KiCad colors on every element; these rules map them to
-    // the colors of the theme. Rules in CSS win over the color attributes of the elements.
+    // Symbols from KiCad carry the KiCad colors as attributes; CSS rules win over the attributes.
     const kicad = [
       `[stroke="rgb(132, 0, 0)"]{stroke:${c.component_outline}}`,
       `[fill="rgb(132, 0, 0)"]{fill:${c.component_outline}}`,
@@ -45,12 +41,10 @@ export function SchematicView() {
       colorOverrides: { schematic: c },
       css: `text{font-family:"Summonmade Sans",sans-serif !important;}${kicad}`,
     });
-    // A viewBox lets the drawing scale with the view.
     const svg = raw.replace("<svg ", `<svg viewBox="0 0 ${SIZE.w} ${SIZE.h}" `);
     return { svg, ms: Math.round(performance.now() - t) };
   }, [cj, theme]);
 
-  // The schematic id of the part that is selected in the PCB view.
   const selected = useMemo(() => {
     if (selection?.kind !== "component") return undefined;
     const els = cj as El[];
@@ -100,7 +94,7 @@ export function SchematicView() {
         if (d && !d.moved) onClick(e.target as Element);
       }}
     >
-      {selected && <style>{`.sch-svg [data-schematic-component-id="${selected}"] :is(path,rect,polyline,line,circle){stroke:${theme === "dark" ? "#d9b07a" : "#805d37"} !important;stroke-width:3px}`}</style>}
+      {selected && <style>{`.sch-svg [data-schematic-component-id="${cssString(selected)}"] :is(path,rect,polyline,line,circle){stroke:${theme === "dark" ? "#d9b07a" : "#805d37"} !important;stroke-width:3px}`}</style>}
       <div className="sch-svg" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }} dangerouslySetInnerHTML={{ __html: svg }} />
       <div className="pcb-hud">
         <span>{`Schematic drawn by circuit-to-svg in ${ms} ms.`}</span>

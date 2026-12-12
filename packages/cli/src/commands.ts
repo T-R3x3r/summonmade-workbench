@@ -1,43 +1,29 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { buildInput, flagHelp, kebab, readValue } from "./api-input";
 import { type Args, bool, flag, flags, UsageError } from "./args";
 import { browserLogin, openBrowser, revokeTokens } from "./auth";
 import { Client } from "./client";
-import { apiUrl, configPath, keyHint, readConfig, writeConfig } from "./config";
+import { apiUrl, configPath, keyHint, readConfig, removeSignIn, saveSignIn } from "./config";
 import { mediaType } from "./media";
-import { checkBoard, checkPaths, type DesignFile, designFiles, exportBoard, kicadCheck, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
+import { checkBoard, checkPaths, type DesignFile, designFiles, exportBoard, kicadCheck, kicadProject, readDesignFile, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
 import { bold, dim, fields, green, money, red, status, table, yellow } from "./output";
 import { operation, operations } from "./spec";
 import * as views from "./views";
 
-/**
- * Every command of the CLI. API commands name the operation of the summonmade.com API that they
- * call; the runner builds the request from the positional values and flags by the OpenAPI schemas.
- * Local commands work on files and need no account.
- */
-
 export interface Ctx {
-  /** The flags of the command, without the global flags (--json, --url, --api-key, --agent, --color, --quiet). */
   args: Args;
-  /** The API address of --url. */
   url?: string;
-  /** The API key of --api-key. */
   apiKey?: string;
-  /** The agent name of --agent. */
   agent?: string;
-  /** The positional values after the command words. */
   values: string[];
   json: boolean;
   client: () => Client;
-  /** Prints a line to standard output. */
   print: (text: string) => void;
-  /** Writes text or bytes to standard output as they are. */
   write: (data: string | Uint8Array) => void;
-  /** Prints a note for people to standard error, so standard output stays clean for --json. */
+  /** Writes to standard error, so standard output stays clean for --json. */
   note: (text: string) => void;
-  /** Prints a result: the JSON with --json, else the view, else indented text. */
   result: (data: unknown, view?: (data: any) => string) => void;
 }
 
@@ -45,11 +31,8 @@ export interface Command {
   words: string[];
   group: string;
   summary: string;
-  /** The values after the words, for the usage line: "<order> <file...>". */
   usage?: string;
-  /** The API operations that the command calls. */
   operations?: string[];
-  /** Flags of the command, for the help. */
   flags?: [string, string][];
   // biome-ignore lint/suspicious/noConfusingVoidType: a command without an exit code ends with 0.
   run(ctx: Ctx): Promise<number | void>;
@@ -58,7 +41,7 @@ export interface Command {
 const commands: Command[] = [];
 const add = (command: Command) => commands.push(command);
 
-/** Positional names: "id:order" maps the value to the parameter id and shows <order> in the usage. */
+/** "id:order" maps the value to the parameter id and shows <order> in the usage. */
 const parse = (names: string[]) => names.map((n) => ({ name: n.split(":")[0], shown: n.split(":")[1] ?? kebab(n.split(":")[0]) }));
 
 function apiCommand(words: string[], group: string, opId: string, names: string[] = [], view?: (data: any) => string, summary?: string) {
@@ -91,7 +74,9 @@ function fileCommand(words: string[], group: string, opId: string, names: string
     async run(ctx) {
       const input = buildInput(op, positional.map((p) => p.name), ctx.values, ctx.args.flags);
       const bytes = (await ctx.client().call(op, input)) as Uint8Array;
-      const out = flag(ctx.args, "out") ?? fileName(input.path);
+      const destination = flag(ctx.args, "out");
+      const out = destination ?? fileName(input.path);
+      if (!destination && /[\\/:]/.test(out)) throw new UsageError("The download name contains a path. Choose a file with --out.");
       if (out === "-") {
         ctx.write(bytes);
         return;
@@ -113,28 +98,26 @@ async function confirm(question: string): Promise<boolean> {
   }
 }
 
-// ---------------------------------------------------------------------------------------------- sign-in
-
 add({
   words: ["login"],
   group: "Sign-in",
   summary: "Sign in in the browser, or save an API key.",
   flags: [
     ["--api-key <key|->", "Save an API key instead of the browser sign-in; - reads the key from standard input."],
+    ["--no-open", "Print the sign-in link without opening a browser."],
     ["--url <address>", "The API address to keep, for example http://localhost:8787."],
   ],
   async run(ctx) {
     const url = apiUrl(ctx.url);
-    const given = ctx.apiKey;
-    if (given !== undefined) {
-      const key = readValue(given).trim();
+    const key = ctx.apiKey;
+    if (key !== undefined) {
       const account = (await new Client({ url, apiKey: key }).call(operation("getAccount"))) as Record<string, string>;
-      writeConfig({ apiKey: key, oauth: undefined, ...(ctx.url ? { apiUrl: url } : {}) });
+      saveSignIn(url, { apiKey: key });
       ctx.result({ signedIn: true, method: "api-key", account }, () => `${green("Signed in")} with the API key ${keyHint(key)} as ${account.email ?? account.id}.`);
       return;
     }
-    const tokens = await browserLogin(url, { log: ctx.note });
-    writeConfig({ oauth: tokens, apiKey: undefined, ...(ctx.url ? { apiUrl: url } : {}) });
+    const tokens = await browserLogin(url, ctx.note, ctx.args.flags.get("open") !== false);
+    saveSignIn(url, { oauth: tokens });
     const account = (await new Client({ url }).call(operation("getAccount"))) as Record<string, string>;
     ctx.result({ signedIn: true, method: "browser", account }, () => `${green("Signed in")} as ${account.email ?? account.id}.`);
   },
@@ -147,7 +130,7 @@ add({
   async run(ctx) {
     const config = readConfig();
     if (config.oauth) await revokeTokens(config.oauth);
-    writeConfig({ oauth: undefined, apiKey: undefined });
+    removeSignIn();
     ctx.result({ signedIn: false }, () => "Signed out.");
   },
 });
@@ -195,9 +178,9 @@ add({
     const input = buildInput(op, [], ctx.values, ctx.args.flags);
     const client = ctx.client();
     const response = await client.send(op.method, op.path, { json: input.json, auth: false });
-    const data = (await response.json()) as { apiKey: string };
-    writeConfig({ apiKey: data.apiKey, oauth: undefined });
-    ctx.result(data, views.signedUp);
+    const { apiKey, ...data } = (await response.json()) as { apiKey: string; account?: { id: string } };
+    saveSignIn(client.url, { apiKey });
+    ctx.result({ ...data, key: keyHint(apiKey), savedIn: configPath() }, views.signedUp);
   },
 });
 
@@ -206,8 +189,6 @@ apiCommand(["claim", "verify"], "Sign-in", "verifyClaim", ["code"], views.accoun
 apiCommand(["account"], "Sign-in", "getAccount", [], views.account);
 apiCommand(["account", "update"], "Sign-in", "updateAccount", [], views.account);
 
-// ---------------------------------------------------------------------------------------------- keys and webhooks
-
 apiCommand(["keys", "list"], "Keys and webhooks", "listApiKeys", [], views.keys);
 apiCommand(["keys", "create"], "Keys and webhooks", "createApiKey", ["name"], views.createdKey);
 apiCommand(["keys", "delete"], "Keys and webhooks", "deleteApiKey", ["id:key"], views.deleted);
@@ -215,21 +196,19 @@ apiCommand(["webhooks", "list"], "Keys and webhooks", "listWebhooks", [], views.
 apiCommand(["webhooks", "create"], "Keys and webhooks", "createWebhook", ["url"], views.createdWebhook);
 apiCommand(["webhooks", "delete"], "Keys and webhooks", "deleteWebhook", ["id:webhook"], views.deleted);
 
-// ---------------------------------------------------------------------------------------------- orders
-
 apiCommand(["catalog"], "Orders", "getCatalog", [], views.catalog);
 apiCommand(["catalog", "options"], "Orders", "getCatalogOptions", ["process"]);
-apiCommand(["catalog", "search"], "Orders", "searchCatalogParts", ["q:query"], undefined, "Search the factory catalog of mechanical and mechatronic parts: shafts, bearings, screws, profiles, pneumatics, motors, cables and more.");
-apiCommand(["catalog", "part"], "Orders", "getCatalogPart", ["number"], undefined, "Look up a part number (price, days to dispatch, stock) or a series code (parameters and part number templates) of the factory catalog.");
+apiCommand(["catalog", "search"], "Orders", "searchCatalogParts", ["q:query"]);
+apiCommand(["catalog", "part"], "Orders", "getCatalogPart", ["number"]);
 apiCommand(["orders", "list"], "Orders", "listOrders", [], views.orders);
-apiCommand(["orders", "create"], "Orders", "createOrder", [], (d) => views.order(d));
+apiCommand(["orders", "create"], "Orders", "createOrder", [], views.order);
 apiCommand(["orders", "get"], "Orders", "getOrder", ["id:order"], views.orderDetail);
-apiCommand(["orders", "update"], "Orders", "updateOrder", ["id:order"], (d) => views.order(d));
-apiCommand(["orders", "submit"], "Orders", "submitOrder", ["id:order"], (d) => views.order(d));
-apiCommand(["orders", "cancel"], "Orders", "cancelOrder", ["id:order"], (d) => views.order(d));
-apiCommand(["orders", "message"], "Orders", "postMessage", ["id:order", "text"], (d) => views.order(d));
+apiCommand(["orders", "update"], "Orders", "updateOrder", ["id:order"], views.order);
+apiCommand(["orders", "submit"], "Orders", "submitOrder", ["id:order"], views.order);
+apiCommand(["orders", "cancel"], "Orders", "cancelOrder", ["id:order"], views.order);
+apiCommand(["orders", "message"], "Orders", "postMessage", ["id:order", "text"], views.order);
 apiCommand(["guide", "get"], "Orders", "getInstructions", ["id:order"], views.instructions);
-apiCommand(["guide", "set"], "Orders", "setInstructions", ["id:order", "markdown:@file.md"], (d) => views.order(d), "Write the assembly guide of an order from a Markdown file (@guide.md, or - for standard input).");
+apiCommand(["guide", "set"], "Orders", "setInstructions", ["id:order", "markdown:@file.md"], views.order, "Write the assembly guide of an order from a Markdown file (@guide.md, or - for standard input).");
 
 add({
   words: ["orders", "wait"],
@@ -242,7 +221,9 @@ add({
     const [id] = ctx.values;
     if (!id) throw new UsageError("Name the order: summonmade orders wait <order>.");
     const op = operation("getOrder");
-    const until = Date.now() + Number(flag(ctx.args, "timeout") ?? 600) * 1000;
+    const seconds = Number(flag(ctx.args, "timeout") ?? 600);
+    if (!(seconds > 0)) throw new UsageError("--timeout needs a number of seconds.");
+    const until = Date.now() + seconds * 1000;
     let data = (await ctx.client().call(op, { path: { id } })) as { order: { status: string } };
     while (data.order.status === "quoting" && Date.now() < until) {
       if (!ctx.json) ctx.note(dim("The factory is reading the files…"));
@@ -300,8 +281,6 @@ add({
   },
 });
 
-// ---------------------------------------------------------------------------------------------- files
-
 add({
   words: ["files", "upload"],
   group: "Orders",
@@ -321,12 +300,11 @@ add({
     const results: { name: string; check: unknown }[] = [];
     let failed = false;
     for (const path of paths) {
-      if (!existsSync(path) || !statSync(path).isFile()) throw new UsageError(`${path} is not a file.`);
       const name = as ?? basename(path);
       const order = (await ctx.client().call(op, {
         path: { id, name },
         query: { part: flag(ctx.args, "part") },
-        bytes: new Uint8Array(readFileSync(path)),
+        bytes: readDesignFile(path),
         contentType: mediaType(name),
       })) as { files?: { name: string; check: { ok: boolean; summary: string; problems: string[]; warnings: string[] } | null }[] };
       const check = order.files?.find((f) => f.name === name)?.check ?? null;
@@ -344,9 +322,7 @@ add({
 });
 
 fileCommand(["files", "download"], "Orders", "downloadFile", ["id:order", "name:file"], (p) => p.name);
-apiCommand(["files", "delete"], "Orders", "deleteFile", ["id:order", "name:file"], (d) => views.order(d));
-
-// ---------------------------------------------------------------------------------------------- designs
+apiCommand(["files", "delete"], "Orders", "deleteFile", ["id:order", "name:file"], views.order);
 
 apiCommand(["designs", "list"], "Designs", "listDesigns", [], views.designs);
 apiCommand(["designs", "create"], "Designs", "createDesign", [], views.design);
@@ -362,21 +338,6 @@ apiCommand(["parts", "set"], "Designs", "setPart", ["id:design", "part"], views.
 apiCommand(["parts", "remove"], "Designs", "removePart", ["id:design", "part"], views.design);
 fileCommand(["parts", "mesh"], "Designs", "getPartMesh", ["id:design", "part"], (p) => `${p.id}-${p.part}.stl`);
 fileCommand(["parts", "picture"], "Designs", "getPartPicture", ["id:design", "part"], (p) => `${p.id}-${p.part}.png`);
-
-/** The KiCad project of a folder or a .kicad_pcb file, for the kicad field of setBoard. */
-function kicadProject(path: string) {
-  let pcb = path;
-  if (statSync(path).isDirectory()) {
-    const found = readdirSync(path).find((f) => f.endsWith(".kicad_pcb"));
-    if (!found) throw new UsageError(`${path} has no .kicad_pcb file.`);
-    pcb = join(path, found);
-  }
-  const sibling = (ext: string) => {
-    const file = pcb.replace(/\.kicad_pcb$/, ext);
-    return existsSync(file) ? readFileSync(file, "utf8") : undefined;
-  };
-  return { pcb: readFileSync(pcb, "utf8"), sch: sibling(".kicad_sch"), pro: sibling(".kicad_pro") };
-}
 
 {
   const op = operation("setBoard");
@@ -402,8 +363,6 @@ apiCommand(["boards", "edit"], "Designs", "editBoard", ["id:design", "part"], vi
 apiCommand(["boards", "check"], "Designs", "checkBoard", ["id:design", "part"], views.boardReport);
 fileCommand(["boards", "look"], "Designs", "getBoardLook", ["id:design", "part"], (p) => `${p.id}-${p.part}-look.png`);
 
-// ---------------------------------------------------------------------------------------------- any request
-
 add({
   words: ["api"],
   group: "API",
@@ -418,13 +377,19 @@ add({
   async run(ctx) {
     const [method, path] = ctx.values;
     if (!method || !path) throw new UsageError("Name the method and the path: summonmade api GET /api/v1/orders.");
-    const query = Object.fromEntries(flags(ctx.args, "query").map((q) => [q.slice(0, q.indexOf("=")), q.slice(q.indexOf("=") + 1)]));
+    const query = Object.fromEntries(
+      flags(ctx.args, "query").map((q) => {
+        const at = q.indexOf("=");
+        if (at < 1) throw new UsageError(`--query needs name=value, not ${q}.`);
+        return [q.slice(0, at), q.slice(at + 1)];
+      }),
+    );
     const data = flag(ctx.args, "data");
     const file = flag(ctx.args, "file");
     const response = await ctx.client().send(method.toUpperCase(), path, {
       query,
       json: data !== undefined ? JSON.parse(readValue(data)) : undefined,
-      bytes: file ? new Uint8Array(readFileSync(file)) : undefined,
+      bytes: file ? readDesignFile(file) : undefined,
       contentType: file ? mediaType(file) : undefined,
     });
     const type = response.headers.get("Content-Type") ?? "";
@@ -458,8 +423,6 @@ add({
     );
   },
 });
-
-// ---------------------------------------------------------------------------------------------- local
 
 add({
   words: ["check"],
@@ -616,11 +579,8 @@ add({
 
 export { commands };
 
-/** The command for the words, with the longest match first. */
 export function findCommand(words: string[]): { command: Command; rest: string[] } | undefined {
   const sorted = [...commands].sort((a, b) => b.words.length - a.words.length);
   for (const command of sorted) if (command.words.every((w, i) => words[i] === w)) return { command, rest: words.slice(command.words.length) };
   return undefined;
 }
-
-export const coveredOperations = () => new Set(commands.flatMap((c) => c.operations ?? []));

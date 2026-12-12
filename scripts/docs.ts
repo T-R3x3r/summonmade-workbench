@@ -1,12 +1,7 @@
 import { commands } from "../packages/cli/src/commands";
 import { GLOBAL_FLAGS, GROUPS } from "../packages/cli/src/main";
-import { localTools, toolName } from "../packages/cli/src/mcp";
+import { localTools, toolName, toolSummary } from "../packages/cli/src/mcp";
 import { operations } from "../packages/cli/src/spec";
-
-/**
- * The reference pages of the CLI and the MCP server, made from the command table and the tool list,
- * so the docs and the code cannot drift apart. scripts/docs.mjs writes them to docs/.
- */
 
 const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
@@ -60,7 +55,7 @@ export function mcpReference(): string {
     "",
     "| Tool | What it does |",
     "| --- | --- |",
-    ...operations.map((op) => `| \`${toolName(op.id)}\` | ${cell(op.summary)} |`),
+    ...operations.map((op) => `| \`${toolName(op.id)}\` | ${cell(toolSummary(op))} |`),
   );
   return out.join("\n");
 }

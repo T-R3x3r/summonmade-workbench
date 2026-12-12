@@ -1,41 +1,32 @@
-/**
- * Opens a board from the text of a file: a board document (.board.json), Circuit JSON (.json), or a
- * KiCad board (.kicad_pcb, with the schematic and the project when the caller has them). Works in
- * Node and in the browser; the caller reads the files.
- */
 import { KicadToCircuitJsonConverter } from "kicad-to-circuit-json";
 import { readKicadBoardFacts, readKicadSymbolPartNumbers, type KicadPartNumbers, type KicadReadOptions } from "../kicad/footprints";
 import { partsFromCircuitJson } from "../model/parts";
-import type { BoardDoc, CircuitJson } from "../model/types";
+import { type BoardDoc, type CircuitJson, MASK_COLORS, SILK_COLORS } from "../model/types";
 
-export interface KicadCompanions {
-  /** The text of the .kicad_sch file next to the board. */
+interface KicadCompanions {
   sch?: string;
-  /** The text of the .kicad_pro file next to the board. */
   pro?: string;
 }
 
-const DEFAULT_LOOK: BoardDoc["look"] = { mask: "#1f5f3a", silk: "#f4f4f0", finish: "gold", thickness: 1.6, finishName: "enig" };
-
-/** True for the file names that boardFromText opens. */
-export const isBoardFile = (name: string) => /\.(board\.json|circuit\.json|kicad_pcb)$/i.test(name) || /\.json$/i.test(name);
+const DEFAULT_LOOK: BoardDoc["look"] = { mask: MASK_COLORS.green, silk: SILK_COLORS.white, finish: "gold", thickness: 1.6, finishName: "enig" };
 
 const baseName = (name: string) => name.replace(/\\/g, "/").split("/").pop() ?? name;
 
 export function boardFromText(name: string, text: string, companions: KicadCompanions = {}, options: KicadReadOptions = {}): BoardDoc {
   const title = baseName(name).replace(/\.(board\.json|circuit\.json|kicad_pcb|json)$/i, "");
   if (/\.kicad_pcb$/i.test(name)) {
+    const facts = readKicadBoardFacts(text, options);
+    const symbols = companions.sch ? readKicadSymbolPartNumbers(companions.sch, options) : new Map<string, KicadPartNumbers>();
     const converter = new KicadToCircuitJsonConverter();
     converter.addFile(`${title}.kicad_pcb`, text);
     if (companions.sch) converter.addFile(`${title}.kicad_sch`, companions.sch);
     if (companions.pro) converter.addFile(`${title}.kicad_pro`, companions.pro);
     converter.runUntilFinished();
     const circuitJson = converter.getOutput() as CircuitJson;
-    const facts = readKicadBoardFacts(text, options);
-    const symbols = companions.sch ? readKicadSymbolPartNumbers(companions.sch, options) : new Map<string, KicadPartNumbers>();
-    // The footprint name without its library ("C_0402_1005Metric") keeps the package size for the BOM.
+    const footprints = new Map<string, (typeof facts.footprints)[number]>();
+    for (const fp of facts.footprints) if (!footprints.has(fp.reference)) footprints.set(fp.reference, fp);
     const parts = partsFromCircuitJson(circuitJson).map((part) => {
-      const fp = facts.footprints.find((f) => f.reference === part.ref);
+      const fp = footprints.get(part.ref);
       const symbol = symbols.get(part.ref);
       return {
         ...part,

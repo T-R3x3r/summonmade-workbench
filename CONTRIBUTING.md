@@ -6,7 +6,7 @@ Thank you for your help. Bug reports, new checks, better messages, more KiCad ca
 
 ## Before you send a pull request
 
-Keep each change small and focused, with a test for a fix or a new check. Run the commands in [AGENTS.md](AGENTS.md#commands); CI runs the same steps on Linux, macOS and Windows.
+Keep each change small and focused, with an integration test for a fix or a new check. Run the built CLI or MCP server on real files in a temporary folder. Use a local HTTP server for API requests. Run the commands in [AGENTS.md](AGENTS.md#commands); CI runs the same steps on Linux, macOS and Windows.
 
 ## License
 

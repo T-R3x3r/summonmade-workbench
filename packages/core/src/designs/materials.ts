@@ -1,16 +1,5 @@
 import type { Palette, Part, Process } from "./protocol";
 
-/**
- * How a part really looks: from its material and finish (and an optional display color) to the
- * physically based values of a renderer, the fine structure of the surface, and the three tones of
- * the brand's isometric drawings. The 3D views, the Workbench viewer and the pictures of the
- * Summonmade server all read the look from here, so a material looks the same everywhere.
- *
- * The module has no dependencies: the surface structure comes as height fields made in code, which
- * a view turns into normal maps.
- */
-
-/** The fine structure of a surface, as a tileable height field (see `surfaceHeights`). */
 export type Surface =
   /** Smooth: polished metal, glossy plastic, paint. */
   | "smooth"
@@ -31,8 +20,7 @@ export type Surface =
   /** The soft waves of powder coating ("orange peel"). */
   | "peel";
 
-/** What kind of surface a look is; the pictures shade each kind in its own way. */
-export type LookKind = "metal" | "anodized" | "coated" | "plastic" | "print" | "board";
+type LookKind = "metal" | "anodized" | "coated" | "plastic" | "print" | "board";
 
 export interface Look {
   kind: LookKind;
@@ -42,34 +30,33 @@ export interface Look {
   metalness: number;
   /** 0 is a mirror, 1 is fully matte. */
   roughness: number;
-  /** A clear top layer, as the oxide of anodizing or the gloss of PETG: 0 to 1, and its roughness. */
+  /** A clear top layer, as the oxide of anodizing or the gloss of PETG. */
   clearcoat: number;
   clearcoatRoughness: number;
-  /** Brushed and machined metal stretch reflections across the lines: 0 to 1. */
+  /** Brushed and machined metal stretch reflections across the lines. */
   anisotropy: number;
-  /** The soft, fabric-like shine of sintered nylon: 0 to 1, its roughness and its color. */
+  /** The soft, fabric-like shine of sintered nylon. */
   sheen: number;
   sheenRoughness: number;
   sheenColor: string;
-  /** The reflection strength of a non-metal, 0 to 1. */
+  /** The reflection strength of a non-metal. */
   specular: number;
-  /** The fine structure of the surface and how strongly it shows, 0 to 1. */
   surface: Surface;
   surfaceStrength: number;
-  /** 1 for solid parts; less for parts drawn half see-through without refraction, 0 to 1. */
+  /** Less than 1 for parts drawn half see-through without refraction. */
   opacity: number;
-  /** How much light goes through the part, as through glass or acrylic: 0 for solid parts, up to 1. */
+  /** How much light goes through the part, as through glass or acrylic. */
   transmission: number;
-  /** The thickness of a see-through part in millimeters, for refraction and tint. */
+  /** Millimeters, for refraction and tint. */
   thickness: number;
-  /** The tint of light inside a see-through part, and the distance in millimeters at which the light takes that tint; 0 is no tint. */
+  /** The tint of light inside a see-through part, and the distance in millimeters to that tint; 0 is no tint. */
   attenuationColor: string;
   attenuationDistance: number;
   /** The index of refraction: 1.49 for acrylic, 1.58 for polycarbonate. */
   ior: number;
 }
 
-/** The size of one tile of each surface structure, in millimeters. */
+/** Millimeters. */
 export const surfaceTile: Record<Surface, number> = {
   smooth: 1,
   machined: 4,
@@ -82,7 +69,7 @@ export const surfaceTile: Record<Surface, number> = {
   peel: 10,
 };
 
-/** The distance between the printed layers of a surface, in millimeters, or 0 when it has none. */
+/** Millimeters between the printed layers. */
 export const layerPitch: Partial<Record<Surface, number>> = { layers: 0.2, "fine-layers": 0.05 };
 
 type Base = Omit<Look, "clearcoat" | "clearcoatRoughness" | "anisotropy" | "sheen" | "sheenRoughness" | "sheenColor" | "specular" | "opacity" | Glass> &
@@ -114,10 +101,7 @@ const print = (color: string, roughness: number, surface: Surface, surfaceStreng
   kind: "print",
 });
 
-/**
- * The materials, tried in this order on the material's words. The colors are the measured
- * reflectance of the metals and the usual natural color of each plastic, in sRGB.
- */
+/** Tried in this order. The colors are the measured reflectance of the metals and the natural color of each plastic, in sRGB. */
 const materials: { test: RegExp; process?: Process[]; look: (process: Process | null) => Base }[] = [
   { test: /fr-?4|aluminium core|alumin.*core|mcpcb|metal ?core|cem|rogers|polyimide|board|solder/, process: ["pcb", "pcb-assembly"], look: () => ({ ...plastic("#1f6b47", 0.34, "smooth", 0, { clearcoat: 0.6, clearcoatRoughness: 0.22 }), kind: "board" }) },
   { test: /fr-?4|pcb|solder ?mask/, look: () => ({ ...plastic("#1f6b47", 0.34, "smooth", 0, { clearcoat: 0.6, clearcoatRoughness: 0.22 }), kind: "board" }) },
@@ -154,7 +138,6 @@ const materials: { test: RegExp; process?: Process[]; look: (process: Process | 
   { test: /wood|oak|walnut|beech|maple|bamboo|birch|plywood|\bply\b/, look: () => plastic("#c9a273", 0.72, "grain", 0.3, { specular: 0.4 }) },
 ];
 
-/** The look of a part whose material names nothing known: the usual material of its process. */
 function processDefault(process: Process | null): Base {
   switch (process) {
     case "3d-print":
@@ -171,7 +154,6 @@ function processDefault(process: Process | null): Base {
   }
 }
 
-/** The colors that a finish or a material can name, as the factories make them. */
 const colorWords: [RegExp, string][] = [
   [/\bblack\b/, "#1e1e20"],
   [/\bwhite\b/, "#f3f2ee"],
@@ -192,23 +174,21 @@ const colorOf = (words: string) => colorWords.find(([pattern]) => pattern.test(w
 
 const hexPattern = /^#?([0-9a-f]{6})$/i;
 
-/** A display color as "#rrggbb", or null when it is empty or not a color. */
-export function displayColor(color: string | undefined | null): string | null {
+function displayColor(color: string | undefined | null): string | null {
   const match = hexPattern.exec((color ?? "").trim());
   return match ? `#${match[1].toLowerCase()}` : null;
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const toHex = (values: number[]) => `#${values.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
-/** Multiplies a color by a factor, in sRGB. */
-export const scaleColor = (hex: string, factor: number) => toHex(rgb(hex).map((v) => v * factor));
-/** Mixes two colors, in sRGB: 0 gives a, 1 gives b. */
+const scaleColor = (hex: string, factor: number) => toHex(rgb(hex).map((v) => v * factor));
+/** In sRGB: 0 gives a, 1 gives b. */
 export const mixColor = (a: string, b: string, amount: number) => {
   const [x, y] = [rgb(a), rgb(b)];
   return toHex(x.map((v, i) => v + (y[i] - v) * amount));
 };
-/** The relative luminance of an sRGB color, 0 to 1. */
-export function luminance(hex: string) {
+/** The relative luminance, 0 to 1. */
+function luminance(hex: string) {
   const [r, g, b] = rgb(hex).map((v) => {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -218,24 +198,19 @@ export function luminance(hex: string) {
 
 const plainFinish = /^(|standard|none|raw|as machined|as printed|as formed|as[- ]is|natural|mill finish|untreated)$/;
 
-/** What a part says about its look. */
-export interface LookInput {
+interface LookInput {
   material: string;
   finish?: string;
-  /** A display color "#rrggbb", or empty for the color of the material and finish. */
+  /** "#rrggbb", or empty for the color of the material and finish. */
   color?: string;
   process?: Process | string | null;
-  /** Other words about the part, such as its name; they choose the material when the material is empty. */
+  /** Other words about the part, such as its name, for a part without a material. */
   hint?: string;
 }
 
 const processes: Process[] = ["pcb", "pcb-assembly", "3d-print", "cnc", "sheet-metal"];
 
-/**
- * The look of a part. The finish comes first where it covers the material: a black or white finish,
- * paint and powder coat set the color, and anodizing turns bare aluminium into a satin, colored
- * oxide. A display color tints the material where the finish names no color.
- */
+/** The finish comes first where it covers the material; a display color tints the material where the finish names no color. */
 export function partLook(part: LookInput | Pick<Part, "material" | "finish" | "color" | "process">): Look {
   // The Workbench writes processes with an underscore, such as "3d_print".
   const processName = String(part.process ?? "").toLowerCase().replace(/_/g, "-");
@@ -374,15 +349,10 @@ export function partLook(part: LookInput | Pick<Part, "material" | "finish" | "c
   return look;
 }
 
-/** A short, stable key of a look, for caches. */
 export const lookKey = (look: Look) =>
   [look.kind, look.color, look.metalness, look.roughness, look.clearcoat, look.clearcoatRoughness, look.anisotropy, look.sheen, look.sheenRoughness, look.sheenColor, look.specular, look.surface, look.surfaceStrength, look.opacity, look.transmission, look.thickness, look.attenuationColor, look.attenuationDistance, look.ior].join("|");
 
-/**
- * The three tones of a look in the brand's isometric drawings: the top face lightest, the left face
- * the middle tone, the right face the darkest. Metal reads a little darker than its reflectance, and
- * very dark surfaces keep a lighter top, so their shape stays clear.
- */
+/** Metal reads a little darker than its reflectance, and very dark surfaces keep a lighter top, so their shape stays clear. */
 export function lookPalette(look: Look): Palette {
   const apparent = look.metalness > 0.5 ? scaleColor(look.color, 0.9) : look.color;
   const dark = luminance(apparent) < 0.05;
@@ -390,9 +360,7 @@ export function lookPalette(look: Look): Palette {
   return { top, left: scaleColor(apparent, dark ? 0.98 : 0.85), right: scaleColor(apparent, dark ? 0.74 : 0.67) };
 }
 
-// The surface structure: tileable height fields, made from a seeded random generator so every view
-// gets the same pattern.
-
+/** Seeded, so every view gets the same surface pattern. */
 function random(seed: number) {
   let state = seed >>> 0;
   return () => {
@@ -406,7 +374,7 @@ function random(seed: number) {
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** Value noise that repeats every `cellsX` by `cellsY` cells across the field, values 0 to 1. */
+/** Value noise from 0 to 1 that repeats every `cellsX` by `cellsY` cells. */
 function noise(size: number, cellsX: number, cellsY: number, next: () => number): Float32Array {
   const grid = new Float32Array(cellsX * cellsY).map(() => next());
   const out = new Float32Array(size * size);
@@ -435,9 +403,8 @@ function add(target: Float32Array, source: Float32Array, weight: number) {
 }
 
 /**
- * A tileable height field of a surface structure, `size` by `size` values from about 0 to 1, rows
- * along y. Lines (tool marks, brushing, print layers) run along x, so they follow the first
- * texture coordinate. One tile covers `surfaceTile[surface]` millimeters.
+ * A tileable height field, `size` by `size` values from about 0 to 1, rows along y. Lines run along x, so they follow
+ * the first texture coordinate. One tile covers `surfaceTile[surface]` millimeters.
  */
 export function surfaceHeights(surface: Surface, size = 256): Float32Array {
   const next = random(0x5eed + surface.length * 7919);
@@ -503,7 +470,7 @@ export function surfaceHeights(surface: Surface, size = 256): Float32Array {
   return out;
 }
 
-/** How steep the normal map of each surface is, before the look's strength. */
+/** How steep the normal map of each surface is, before the strength of the look. */
 export const surfaceRelief: Record<Surface, number> = {
   smooth: 0,
   machined: 1.2,

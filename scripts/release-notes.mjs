@@ -1,5 +1,4 @@
-// Prints the section of CHANGELOG.md for one version, as the notes of a GitHub release.
-// Usage: node scripts/release-notes.mjs v0.1.0
+// node scripts/release-notes.mjs v0.1.0: the section of CHANGELOG.md for the notes of a GitHub release.
 import { readFileSync } from "node:fs";
 
 const version = (process.argv[2] ?? "").replace(/^v/, "");

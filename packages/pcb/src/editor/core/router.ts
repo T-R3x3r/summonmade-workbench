@@ -1,19 +1,7 @@
-/**
- * The walkaround router: finds a trace from a start point to an end point (or a pad) that keeps the
- * clearance of the factory profile and of the net class to the copper of other nets, keeps away
- * from the board edge, and bends only at 45 and 90 degrees. The router does not move other traces
- * (no push and shove).
- *
- * Method: an A* search on a grid in a window around the start and the end. A grid cell is blocked
- * when the center of the cell is nearer than the needed gap plus half the trace width plus 0.71
- * grid steps to other copper; the extra 0.71 steps make every straight or diagonal step between two
- * free cells keep the gap. The search adds a cost for each bend and for each via, then the path is
- * straightened and every segment is checked again with exact geometry.
- */
 import type { FactoryLimits } from "../../checks/profile";
-import type { LiveChecker } from "./live-checks";
-import { neededGap } from "./live-checks";
-import { capsule, growBox, pointDistance, pointSegment, shapeBox, shapeGap, type Box, type CopperItem, type Layer, type P } from "./shapes";
+import { type Box, growBox } from "../../model/grid";
+import { type LiveChecker, neededGap } from "./live-checks";
+import { capsule, pointDistance, pointSegment, shapeBox, shapeGap, type CopperItem, type Layer, type P } from "./shapes";
 
 export interface RoutePoint {
   x: number;
@@ -21,28 +9,21 @@ export interface RoutePoint {
   layer: Layer;
 }
 
-export interface RouteRequest {
+interface RouteRequest {
   start: RoutePoint;
-  /** The end point. With `pad`, the trace ends on the pad; `layer` limits the end layer. */
   end: { x: number; y: number; layer?: Layer; pad?: CopperItem };
   net?: string;
   width: number;
-  /** Gap to other nets from the net class; the router uses the larger of this and the profile gap. */
   clearance?: number;
-  /** Layers the trace may use. A second layer needs `via`. */
   layers?: Layer[];
   via?: { diameter: number; drill: number };
-  /** Space around the start and the end that the search may use, in mm. */
   margin?: number;
-  /** Most grid cells per layer; a larger window gets a coarser grid. */
   maxCells?: number;
-  /** Most search steps before the router stops at the point nearest to the end. */
   maxSteps?: number;
 }
 
 export interface RouteResult {
   points: RoutePoint[];
-  /** True when the trace ends at the end point or on the end pad. */
   reached: boolean;
   width: number;
   vias: number;
@@ -63,7 +44,6 @@ const DIRS: [number, number][] = [
 ];
 const TURN = [0, 0.35, 1.6, Infinity, Infinity];
 
-/** A binary heap of node ids, ordered by a cost array. */
 class Heap {
   private ids: number[] = [];
   private keys: number[] = [];
@@ -125,8 +105,7 @@ interface Field {
   box: Box;
 }
 
-/** A 45-degree path from a to b: a straight part and a diagonal part. */
-export function bend(a: P, b: P, diagonalFirst: boolean): P[] {
+function bend(a: P, b: P, diagonalFirst: boolean): P[] {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const d = Math.min(Math.abs(dx), Math.abs(dy));
@@ -145,26 +124,26 @@ export class Router {
     return this.checker.limits;
   }
 
-  /** The gap a trace (or a via) of `net` needs to an item, with the net class clearance. */
   private need(it: CopperItem, clearance: number, asVia = false): number {
     const probe = { kind: asVia ? "via" : "trace" } as CopperItem;
     const base = neededGap(probe, it, this.limits).need;
     return it.kind === "hole" ? base : Math.max(base, clearance);
   }
 
-  /** Builds or reuses the blocked cells of a window. */
-  private buildField(req: RouteRequest, box: Box, g: number, layers: Layer[]): Field {
+  private buildField(req: RouteRequest, box: Box, g: number, layers: Layer[]): Field | undefined {
     const clearance = req.clearance ?? 0;
     const viaR = (req.via?.diameter ?? 0.6) / 2;
     const key = `${req.net}|${req.width}|${clearance}|${layers.join()}|${viaR}|${g}|${req.start.x}|${req.start.y}`;
     const f = this.field;
     if (f && f.key === key && f.box.minX <= box.minX && f.box.minY <= box.minY && f.box.maxX >= box.maxX && f.box.maxY >= box.maxY) return f;
-    // The grid passes through the start point.
     const ox = req.start.x - Math.ceil((req.start.x - box.minX) / g) * g;
     const oy = req.start.y - Math.ceil((req.start.y - box.minY) / g) * g;
     const nx = Math.ceil((box.maxX - ox) / g) + 1;
     const ny = Math.ceil((box.maxY - oy) / g) + 1;
+    if (!(nx > 0 && ny > 0 && nx * ny <= 1_000_000 && layers.length <= 2)) return;
     const cells = layers.map(() => new Uint8Array(nx * ny));
+    // A cell blocks when its center is nearer than the gap plus 0.71 steps, so every straight or
+    // diagonal step between two free cells keeps the gap.
     const slack = g * 0.71;
     const half = req.width / 2;
     const l = this.limits;
@@ -195,13 +174,11 @@ export class Router {
         if (!it.layers.includes(layer)) return;
         if (!same) paint(li, it, this.need(it, clearance) + half + slack, this.need(it, clearance, true) + viaR + slack);
         else if (it.drill) {
-          // A via of the same net still keeps the hole spacing to other holes.
           const r = Math.max(0, drillGap + it.drill.r + viaDrillR - (it.shape.kind === "capsule" ? it.shape.r : 0)) + slack;
           paint(li, it, -Infinity, r);
         }
       });
     }
-    // The board edge and the area outside the board.
     const o = this.checker.outline;
     if (o.length > 2) {
       const rEdge = l.minCopperToEdge + half + slack;
@@ -247,7 +224,6 @@ export class Router {
     return field;
   }
 
-  /** True when a straight segment keeps every gap (exact geometry). */
   segmentClear(a: P, b: P, layer: Layer, width: number, net: string | undefined, clearance = 0): boolean {
     const s = capsule(a.x, a.y, b.x, b.y, width / 2);
     const l = this.limits;
@@ -259,7 +235,6 @@ export class Router {
     return !e || e.d >= l.minCopperToEdge - 1e-6;
   }
 
-  /** True when a via fits at a point (both layers, holes and the board edge). */
   viaFits(x: number, y: number, net: string | undefined, via: { diameter: number; drill: number }, clearance = 0): boolean {
     const s = capsule(x, y, x, y, via.diameter / 2);
     const l = this.limits;
@@ -295,6 +270,7 @@ export class Router {
     const area = Math.max(1e-6, (box.maxX - box.minX) * (box.maxY - box.minY));
     const g = Math.max(0.05, Math.ceil(Math.sqrt(area / maxCells) / 0.025) * 0.025);
     const F = this.buildField(req, box, g, layers);
+    if (!F) return { points: [req.start], reached: false, width: req.width, vias: 0, grid: g, ms: performance.now() - t0, reason: "Choose a shorter route inside the board." };
     const { ox, oy, nx, ny, cells } = F;
     const N = nx * ny;
     const cellOf = (x: number, y: number) => {
@@ -406,7 +382,6 @@ export class Router {
     const last = reached ? goal : best.id;
     if (last < 0) return fail("No free path from the start.");
 
-    // Nodes back to points; a change of layer keeps the place and becomes a via.
     const nodes: RoutePoint[] = [];
     for (let id = last; id >= 0; id = parent[id]) {
       const li = Math.floor(id / N);
@@ -419,7 +394,6 @@ export class Router {
     nodes[0] = { ...req.start, layer: nodes[0].layer };
     let pts = simplify(nodes);
     if (reached && pad) {
-      // The last part goes to the pad center when that keeps every gap.
       const endPt = { x: req.end.x, y: req.end.y };
       const tail = pts[pts.length - 1];
       const prev = pts.length > 1 && pts[pts.length - 2].layer === tail.layer ? pts[pts.length - 2] : undefined;
@@ -440,7 +414,6 @@ export class Router {
       if (this.segmentClear(tail, req.end, tail.layer, req.width, req.net, req.clearance ?? 0)) pts.push({ x: req.end.x, y: req.end.y, layer: tail.layer });
     }
     pts = this.straighten(pts, req);
-    // Every segment again with exact geometry; the path stops before a segment that fails.
     for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i];
       const b = pts[i + 1];
@@ -452,7 +425,6 @@ export class Router {
     return { points: pts, reached, width: req.width, vias: countVias(pts), grid: g, ms: performance.now() - t0, reason: reached ? undefined : "The end is not reachable without a violation; the trace stops at the nearest free point." };
   }
 
-  /** Replaces runs of short steps with one 45-degree bend where the bend keeps every gap. */
   private straighten(pts: RoutePoint[], req: RouteRequest): RoutePoint[] {
     let out = pts;
     for (let pass = 0; pass < 3; pass++) {
@@ -487,7 +459,6 @@ export class Router {
   }
 }
 
-/** Removes points in the middle of straight runs. */
 function simplify(pts: RoutePoint[]): RoutePoint[] {
   const out: RoutePoint[] = [];
   for (const p of pts) {

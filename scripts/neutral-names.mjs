@@ -1,19 +1,4 @@
-/**
- * Supplier-neutral builds. Some board libraries name the factories and part suppliers that they
- * work with: in lists of supplier keys, schema descriptions, KiCad field names and variable names.
- * The functions here keep these names out of built files.
- *
- * - `neutralizeSource(code)` rewrites one JavaScript file. Each string, template text and regular
- *   expression that holds a name becomes an expression that gives the same value at run time, and each
- *   property name that holds a name becomes a computed property name. The code works as before. Local
- *   names stay: the minifier of the build gives them short names.
- * - `neutralNamesEsbuild()` and `neutralNamesVite()` apply the rewrite to installed packages while a
- *   build loads them. The Vite plugin also stops the build when a name gets into an output file.
- * - `findNames(text)` and `checkFolder(dir)` find the names in built files.
- *
- * The names are stored in ROT13, so that this file holds no supplier name in plain text. Long runs of
- * Base64 data are not checked: encoded WebAssembly holds these letters by chance.
- */
+// Encoded names keep supplier names out of the source. Long Base64 strings may contain a match by chance.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import ts from "typescript";
@@ -24,18 +9,16 @@ const rot13 = (s) =>
     return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
   });
 
-/** Three supplier names and a company name in ROT13, and a short name in Chinese (ROT13 does not change it). */
+/** ROT13 does not change the Chinese name. */
 const NAMES = ["wyp", "ypfp", "rnflrqn", "wvnyvpuhnat"].map(rot13).concat(String.fromCharCode(0x7acb, 0x521b));
 const namePattern = () => new RegExp(NAMES.join("|"), "gi");
 const DATA_CHAR = /[A-Za-z0-9+/=]/;
-/** A run of Base64 characters at least this long is data, not code or text. */
 const DATA_RUN = 120;
 const JS_FILE = /\.(c|m)?js$/;
 const CODE_FILE = /\.((c|m)?js|(c|m)?ts|jsx|tsx)$/;
 const BINARY_FILE = /\.(png|jpe?g|gif|webp|avif|ico|icns|woff2?|ttf|otf|wasm|glb|zip|gz|tgz|br)$/i;
 const IN_PACKAGES = /[\\/]node_modules[\\/]/;
 
-/** The places of the names in a text, as { index, length }, without the places inside long runs of Base64 data. */
 export function findNames(text) {
   const out = [];
   for (const m of text.matchAll(namePattern())) {
@@ -48,10 +31,7 @@ export function findNames(text) {
   return out;
 }
 
-/**
- * A JavaScript expression that gives `value` at run time, with each name split between two array
- * items. A minifier folds `"a" + "b"` into one string, but leaves `["a", "b"].join("")` as it is.
- */
+/** A minifier folds `"a" + "b"` into one string, but leaves `["a", "b"].join("")` as it is. */
 function joinExpression(value) {
   const parts = [];
   let last = 0;
@@ -63,14 +43,12 @@ function joinExpression(value) {
   return `[${parts.map((p) => JSON.stringify(p)).join(",")}].join("")`;
 }
 
-/** The text of a template part with each name split by a substitution that gives the same text. */
 function splitTemplateText(raw) {
   return raw.replace(namePattern(), (m) => `${m[0]}\${${JSON.stringify(m.slice(1))}.slice(0)}`);
 }
 
 const hasName = (text) => findNames(text).length > 0;
 
-/** True for a node that names a property: an object key, a class member, or the name after a dot. */
 function isPropertyName(node) {
   const p = node.parent;
   if (!p) return false;
@@ -79,7 +57,6 @@ function isPropertyName(node) {
   return ts.isBindingElement(p) && p.propertyName === node;
 }
 
-/** True for a string that names a module or an export, which must stay as it is. */
 function isModuleName(node) {
   const p = node.parent;
   if (!p) return false;
@@ -92,11 +69,8 @@ function isModuleName(node) {
   return false;
 }
 
-/**
- * The file with the names replaced, or undefined when the file holds no name outside comments that a
- * minifier removes. Comments stay as they are.
- */
-export function neutralizeSource(code, fileName = "file.js") {
+/** Undefined when the file holds no name outside comments, which a minifier removes. */
+function neutralizeSource(code, fileName) {
   if (!hasName(code)) return undefined;
   const source = ts.createSourceFile(fileName, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
   const edits = [];
@@ -120,11 +94,8 @@ export function neutralizeSource(code, fileName = "file.js") {
       return;
     }
     if ((ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) && hasName(node.text)) {
-      // Local names stay: a minifier gives every local name a short name. Property names stay in
-      // minified code, so each one becomes a computed property name.
       const p = node.parent;
       if (ts.isPropertyAccessExpression(p) && p.name === node && ts.isIdentifier(node)) {
-        // `a.name` and `a?.name` become `a[...]` and `a?.[...]`; the range starts after the object.
         edit(p.expression.end, node.end, `${p.questionDotToken ? "?." : ""}[${joinExpression(node.text)}]`);
       } else if (ts.isIdentifier(node) && isPropertyName(node)) {
         edit(node.getStart(source), node.end, `[${joinExpression(node.text)}]`);
@@ -146,7 +117,6 @@ export function neutralizeSource(code, fileName = "file.js") {
   return out;
 }
 
-/** An esbuild plugin that removes the names from the installed packages that a build loads. */
 export function neutralNamesEsbuild() {
   return {
     name: "neutral-names",
@@ -159,12 +129,7 @@ export function neutralNamesEsbuild() {
   };
 }
 
-/**
- * A Vite plugin that removes the names from the installed packages that a build loads, and stops the
- * build when an output file still holds a name. With `ownCode: true` the rewrite also applies to the
- * modules of the app itself, for an app that must use the names at run time without holding them as
- * text. The plugin runs after the TypeScript and JSX transforms of Vite, so each module is JavaScript.
- */
+// Vite has already converted TypeScript and JSX to JavaScript.
 export function neutralNamesVite({ ownCode = false } = {}) {
   return {
     name: "neutral-names",
@@ -189,7 +154,6 @@ export function neutralNamesVite({ ownCode = false } = {}) {
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
-/** The places of the names in the files of a folder, as "file:line", with paths from the folder. */
 export function checkFolder(dir) {
   const found = [];
   const walk = (folder) => {

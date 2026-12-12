@@ -1,4 +1,3 @@
-/** Runs the autorouter off the main thread and reports its progress. */
 import { autoroute } from "./route";
 
 self.onmessage = (event: MessageEvent) => {

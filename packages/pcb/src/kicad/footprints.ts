@@ -1,30 +1,19 @@
-/**
- * Reads the facts of a .kicad_pcb file that Circuit JSON does not carry: the value, footprint name
- * and part numbers of every footprint, the 3D model of every footprint with its offset, scale and
- * rotation, the colors of the board from the stackup, the copper zones with their fill settings, and
- * the pads whose zone connection differs from the zone. Coordinates stay in KiCad millimeters
- * (y down); the caller maps them to board coordinates. Also reads the part numbers of the symbols
- * of a .kicad_sch file.
- */
 import { child, children, head, numbers, parseSExpr, type SExpr } from "./sexpr";
 
-export interface KicadModel {
-  /** The model path as written in the file, for example ${KIPRJMOD}/lib/x.3dshapes/y.wrl. */
+interface KicadModel {
   path: string;
   offset: [number, number, number];
   scale: [number, number, number];
   rotate: [number, number, number];
 }
 
-/** The part numbers in the properties of a footprint or symbol; an empty property counts as missing. */
 export interface KicadPartNumbers {
-  /** The manufacturer part number. */
   partNumber?: string;
-  /** The part code of the factory's parts catalog. */
   supplierPart?: string;
 }
 
-export interface KicadFootprint extends KicadPartNumbers {
+/** KiCad millimeters with y down; the caller maps them to board coordinates. */
+interface KicadFootprint extends KicadPartNumbers {
   reference: string;
   value: string;
   footprint: string;
@@ -32,9 +21,8 @@ export interface KicadFootprint extends KicadPartNumbers {
   x: number;
   y: number;
   rotation: number;
-  /** Pad numbers with a zone connection of their own: 0 none, 1 thermal, 2 solid, 3 thermal for plated holes. */
+  /** KiCad zone_connect codes by pad number: 0 none, 1 thermal, 2 solid, 3 thermal for plated holes. */
   padZoneConnect: Record<string, number>;
-  /** The zone connection of the footprint, for pads without their own. */
   zoneConnect?: number;
   excludeFromBom: boolean;
   dnp: boolean;
@@ -42,11 +30,11 @@ export interface KicadFootprint extends KicadPartNumbers {
   models: KicadModel[];
 }
 
-export interface KicadZone {
+interface KicadZone {
   net: string;
   layers: string[];
   priority: number;
-  /** Outline points in KiCad coordinates (y down). */
+  /** KiCad millimeters with y down. */
   outline: [number, number][];
   /** connect_pads: "thermal" (no keyword), "yes" (solid), "no" (none), "thru_hole_only". */
   connect: string;
@@ -59,11 +47,10 @@ export interface KicadZone {
   keepout: boolean;
 }
 
-export interface KicadBoardFacts {
+interface KicadBoardFacts {
   thickness: number;
-  /** The copper layers in the layer list of the board. */
   copperLayers: number;
-  /** The outer copper of the stackup in oz, to the nearest half ounce. */
+  /** To the nearest half ounce. */
   copperOz?: number;
   maskColor?: string;
   silkColor?: string;
@@ -72,13 +59,10 @@ export interface KicadBoardFacts {
   zones: KicadZone[];
 }
 
-/** Properties that hold a manufacturer part number. */
 const MPN_KEYS = ["MPN", "Manufacturer Part Number", "Manufacturer_Part_Number", "MFR Part", "MFR.Part #", "Mfr. Part #", "Part Number", "PartNumber"];
-/** Properties that hold a part code of a supplier catalog, after the fields of `KicadReadOptions`. */
 const SUPPLIER_KEYS = ["Supplier Part", "Supplier Part Number", "Supplier Part #"];
 
 export interface KicadReadOptions {
-  /** More footprint properties that hold the part code of a supplier catalog; they come first. */
   supplierFields?: string[];
 }
 
@@ -87,7 +71,6 @@ const xyz = (e: SExpr[] | undefined, fallback: [number, number, number]): [numbe
   return v.length === 3 ? [v[0], v[1], v[2]] : fallback;
 };
 
-/** The (property "Name" "text") items of a footprint or symbol, by name. */
 function propertiesOf(e: SExpr[]): Record<string, string> {
   const props: Record<string, string> = {};
   for (const p of children(e, "property")) if (typeof p[1] === "string" && typeof p[2] === "string") props[p[1]] = p[2];
@@ -100,12 +83,9 @@ function partNumbersOf(props: Record<string, string>, options: KicadReadOptions)
   return { partNumber: mpnKey ? props[mpnKey].trim() : undefined, supplierPart: supplierKey ? props[supplierKey].trim() : undefined };
 }
 
-/**
- * The part numbers of the symbols of a .kicad_sch file, by reference. A field of the placed symbol
- * comes first; a field that only the library symbol of the schematic has counts too.
- */
 export function readKicadSymbolPartNumbers(text: string, options: KicadReadOptions = {}): Map<string, KicadPartNumbers> {
   const root = parseSExpr(text);
+  if (head(root) !== "kicad_sch") throw new Error("Select a KiCad schematic with the .kicad_sch extension.");
   const library = new Map<string, Record<string, string>>();
   for (const s of children(child(root, "lib_symbols") ?? [], "symbol")) if (typeof s[1] === "string") library.set(s[1], propertiesOf(s));
   const found = new Map<string, KicadPartNumbers>();
@@ -122,23 +102,24 @@ export function readKicadSymbolPartNumbers(text: string, options: KicadReadOptio
 
 export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}): KicadBoardFacts {
   const root = parseSExpr(text);
+  if (head(root) !== "kicad_pcb") throw new Error("Select a KiCad board file with the .kicad_pcb extension.");
   const general = child(root, "general");
   const setup = child(root, "setup");
   const stackup = child(setup ?? [], "stackup");
   const layerList = (child(root, "layers") ?? []).slice(1);
   const copperLayers = layerList.filter((l) => Array.isArray(l) && typeof l[1] === "string" && l[1].endsWith(".Cu")).length;
   const facts: KicadBoardFacts = { thickness: numbers(child(general ?? [], "thickness"))[0] ?? 1.6, copperLayers: copperLayers || 2, footprints: [], zones: [] };
-  const outerCopper: number[] = [];
+  let outerCopper = 0;
   for (const layer of children(stackup ?? [], "layer")) {
     const name = layer[1];
     const color = child(layer, "color")?.[1];
     if (name === "F.Mask" && typeof color === "string") facts.maskColor = color;
     if (name === "F.SilkS" && typeof color === "string") facts.silkColor = color;
     const copperMm = numbers(child(layer, "thickness"))[0];
-    if ((name === "F.Cu" || name === "B.Cu") && copperMm) outerCopper.push(copperMm);
+    if ((name === "F.Cu" || name === "B.Cu") && copperMm) outerCopper = Math.max(outerCopper, copperMm);
   }
   // 1 oz of copper is 0.035 mm thick.
-  if (outerCopper.length) facts.copperOz = Math.round((Math.max(...outerCopper) / 0.035) * 2) / 2;
+  if (outerCopper) facts.copperOz = Math.round((outerCopper / 0.035) * 2) / 2;
   const finish = child(stackup ?? [], "copper_finish")?.[1];
   if (typeof finish === "string") facts.finish = finish;
 
@@ -185,7 +166,6 @@ export function readKicadBoardFacts(text: string, options: KicadReadOptions = {}
   return facts;
 }
 
-/** The points of a (pts ...) list; an arc adds its start, middle and end points. */
 function points(pts: SExpr[] | undefined): [number, number][] {
   const out: [number, number][] = [];
   for (const item of (pts ?? []).slice(1)) {

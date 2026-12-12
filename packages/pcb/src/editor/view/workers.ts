@@ -1,9 +1,3 @@
-/**
- * Workers of one editor: a refill worker (pour refill), a checks worker (full rule checks) and the
- * tscircuit autorouter. A refill never waits for a check. A new check ends a check that still runs,
- * because the result of the older board version no longer counts. Each editor owns a set of workers
- * and ends them on unmount, so several editors on one page do not share state.
- */
 import type { CheckRun } from "../../checks/run";
 import type { FactoryLimits } from "../../checks/profile";
 import type { RouteResult } from "../../autoroute/route";
@@ -14,7 +8,6 @@ import type { RefillRequest, RefillResult } from "../core/refill";
 
 type Job = { resolve: (v: unknown) => void; reject: (e: Error) => void; step?: (s: string) => void };
 
-/** One module worker with numbered jobs. */
 class JobWorker {
   private worker?: Worker;
   private seq = 0;
@@ -47,7 +40,6 @@ class JobWorker {
     return done;
   }
 
-  /** Ends the worker; open jobs end with `result` (or fail without it). */
   stop(result?: unknown) {
     this.worker?.terminate();
     this.worker = undefined;
@@ -62,8 +54,8 @@ class JobWorker {
 export class EditorWorkers {
   private refiller = new JobWorker();
   private checker = new JobWorker();
+  private cancelRoute?: () => void;
 
-  /** Loads the polygon kernel in the refill worker, so the first refill after an edit is fast. */
   warm() {
     void this.refiller.call({ kind: "warm" }).catch(() => undefined);
   }
@@ -72,7 +64,6 @@ export class EditorWorkers {
     return this.refiller.call<RefillResult>({ kind: "refill", cj, req });
   }
 
-  /** Runs the checks; a check that still runs ends, and its caller gets null. */
   async checks(cj: CircuitJson, limits: FactoryLimits, step?: (s: string) => void): Promise<CheckRun | null> {
     if (this.checker.busy) this.checker.stop(null);
     return this.checker.call<CheckRun | null>({ kind: "checks", cj, limits }, step);
@@ -83,20 +74,38 @@ export class EditorWorkers {
   }
 
   autoroute(cj: CircuitJson, settings: RouteSettings, onProgress: (p: number) => void): Promise<RouteResult> {
+    this.cancelRoute?.();
     const worker = new Worker(new URL("../../autoroute/worker.ts", import.meta.url), { type: "module" });
     return new Promise((resolve, reject) => {
+      const stop = () => {
+        worker.terminate();
+        clearTimeout(timer);
+        this.cancelRoute = undefined;
+      };
+      const fail = (message: string) => {
+        stop();
+        reject(new Error(message));
+      };
+      const timer = setTimeout(() => fail("Autorouting took longer than a minute. Route fewer connections at once."), 60_000);
+      this.cancelRoute = () => fail("Autorouting stopped.");
       worker.onmessage = (event) => {
         if (typeof event.data.progress === "number") return onProgress(event.data.progress);
-        worker.terminate();
+        stop();
         if (event.data.error) reject(new Error(event.data.error));
         else resolve(event.data.result);
       };
-      worker.postMessage({ id: 1, cj, settings });
+      worker.onerror = (event) => fail(event.message || "The autorouter could not start. Reopen the board and try again.");
+      try {
+        worker.postMessage({ id: 1, cj, settings });
+      } catch (error) {
+        fail((error as Error).message);
+      }
     });
   }
 
   dispose() {
     this.refiller.stop();
     this.checker.stop(null);
+    this.cancelRoute?.();
   }
 }

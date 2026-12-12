@@ -1,26 +1,12 @@
-/**
- * The PCB view: the layers of the board as SVG, with pan and zoom, selection, moving and turning
- * parts, walkaround routing, the ratsnest of open connections, and a numbered square at every rule
- * check finding.
- *
- * While a part moves, the live checks test the part against its neighbors and the view marks every
- * violation at once. After the drop, the copper zones fill again in the worker; until the new fill
- * arrives, the view cuts the old fill around the moved copper.
- *
- * Mouse: wheel zooms, drag on the board pans, drag on a part moves the part. Keys: R turns the
- * selected part by 90 degrees (Shift+R the other way), Delete removes the selected trace or via,
- * F fits the board, Escape stops routing. Route tool: click a pad; the trace follows the mouse at
- * 45 degrees around copper of other nets; click to fix the segments, click a pad of the same net to
- * finish; V adds a via and changes the layer; Backspace removes the last segments.
- */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ratsnest } from "../../model/nets";
 import type { El } from "../../model/types";
-import { buildScene, LAYER_GROUPS, type LayerGroup } from "../../render/scene";
+import { buildScene, cssString, LAYER_GROUPS, type LayerGroup } from "../../render/scene";
 import { boardColors, boardCss, mixHex, PCB_COLORS, pcbCss } from "../../render/theme";
 import type { LiveViolation } from "../core/live-checks";
 import type { RoutePoint, RouteResult } from "../core/router";
-import { shapePolygon, boxesTouch, type CopperItem, type Layer } from "../core/shapes";
+import { boxesTouch } from "../../model/grid";
+import { shapePolygon, type CopperItem, type Layer } from "../core/shapes";
 import { useEditor, useStore } from "./store";
 
 type ViewT = { k: number; tx: number; ty: number };
@@ -28,15 +14,12 @@ type Pt = { x: number; y: number };
 
 const GRID = 0.05;
 const snap = (v: number) => Math.round(v / GRID) * GRID;
-const cssId = (s: string) => s.replace(/["\\]/g, "\\$&");
 const fmt = (v: number) => (Math.round(v * 100) / 100).toString();
 
-/** An SVG path through route points (y flipped), with a break at each change of layer. */
 function routePath(points: RoutePoint[]): string {
   return points.map((p, i) => `${i === 0 || points[i - 1].layer !== p.layer ? "M" : "L"}${p.x.toFixed(3)} ${(-p.y).toFixed(3)}`).join("");
 }
 
-/** The order of the layer groups: the active copper side is drawn above the other side. */
 function groupOrder(active: "top" | "bottom"): LayerGroup[] {
   const other = active === "top" ? "bottom" : "top";
   return ["board", `pour-${other}`, `copper-${other}`, `silk-${other}`, `pour-${active}`, `copper-${active}`, "vias", "drills", `silk-${active}`, "courtyard", "fab", "outline"] as LayerGroup[];
@@ -44,7 +27,6 @@ function groupOrder(active: "top" | "bottom"): LayerGroup[] {
 
 interface RouteState {
   points: RoutePoint[];
-  /** Indexes into points where a click fixed the trace. */
   marks: number[];
   net?: string;
   startPort?: string;
@@ -53,7 +35,6 @@ interface RouteState {
   clearance: number;
   via: { diameter: number; drill: number };
   preview?: RouteResult;
-  /** The pad under the mouse when the pad is on the trace net. */
   target?: { port: string; item?: CopperItem };
 }
 
@@ -77,7 +58,7 @@ export function PcbView() {
 
   const doc = core.doc;
   const cj = doc.circuitJson;
-  const nets = useMemo(() => core.nets, [cj]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nets = useMemo(() => core.nets, [cj]);
   const scene = useMemo(() => buildScene(cj, { nets }), [cj, nets]);
   const rats = useMemo(() => (showRats ? ratsnest(cj, nets) : []), [cj, nets, showRats]);
   const findings = run?.findings ?? [];
@@ -112,7 +93,7 @@ export function PcbView() {
     apply();
   }, [scene.bounds, apply]);
 
-  useLayoutEffect(() => fit(), [doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => fit(), [doc.id]);
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -125,7 +106,6 @@ export function PcbView() {
     return () => ro.disconnect();
   }, [fit]);
 
-  // Centers the view on a finding that the checks panel selects.
   useEffect(() => {
     if (!finding || finding.x === undefined || !stageRef.current) return;
     const v = viewRef.current;
@@ -134,10 +114,9 @@ export function PcbView() {
     apply();
   }, [finding, apply]);
 
-  // A new board version ends a route in progress only when its start pad is gone.
   useEffect(() => {
     if (route?.startPort && !(cj as El[]).some((e) => e.type === "pcb_port" && e.pcb_port_id === route.startPort)) setRoute(null);
-  }, [cj]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cj]);
   useEffect(() => {
     if (tool !== "route") setRoute(null);
   }, [tool]);
@@ -161,9 +140,6 @@ export function PcbView() {
 
   const portAt = (target: Element | null) => target?.closest("[data-port]")?.getAttribute("data-port") ?? undefined;
 
-  // ------------------------------------------------------------ routing
-
-  /** The router result from the last fixed point to the mouse or to a pad of the same net. */
   const routeTo = (r: RouteState, world: Pt, port?: string): RouteState => {
     const start = r.points[r.points.length - 1];
     let end: Parameters<typeof core.router.route>[0]["end"] = { x: snap(world.x), y: snap(-world.y) };
@@ -217,8 +193,6 @@ export function PcbView() {
     setRoute({ ...route, points, marks: [...route.marks, points.length - 1], preview: undefined });
   };
 
-  // ------------------------------------------------------------ pointer
-
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button === 2) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
@@ -252,10 +226,9 @@ export function PcbView() {
       const mdy = snap(dy / k);
       const live = core.checker.checkMove(id, mdx, -mdy);
       if (!drag || drag.id !== id) {
-        // The dragged part is drawn as a copy that follows the mouse; the original stays faint.
         const html: Partial<Record<LayerGroup, string>> = {};
         for (const group of LAYER_GROUPS) {
-          const els = svgRef.current!.querySelectorAll(`.g-${group} [data-cmp="${cssId(id)}"]`);
+          const els = svgRef.current!.querySelectorAll(`.g-${group} [data-cmp="${cssString(id)}"]`);
           html[group] = [...els].map((el) => el.outerHTML).join("");
         }
         setDrag({ id, dx: mdx, dy: mdy, html, live });
@@ -287,8 +260,6 @@ export function PcbView() {
     else store.set({ selection: null, finding: null });
   };
 
-  // ------------------------------------------------------------ keys
-
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input, textarea, select")) return;
@@ -304,7 +275,6 @@ export function PcbView() {
       }
       if (e.key === "Backspace" && route) {
         e.preventDefault();
-        // Back to the click before the last one.
         if (route.marks.length <= 1) return setRoute(null);
         const marks = route.marks.slice(0, -1);
         const points = route.points.slice(0, marks[marks.length - 1] + 1);
@@ -344,33 +314,30 @@ export function PcbView() {
     };
   });
 
-  // ------------------------------------------------------------ styles
-
   const colors = PCB_COLORS[theme];
   const css = useMemo(() => {
     const base = pcbCss(colors, ".pcb-svg");
     if (colorsMode === "board") return `${base}\n${boardCss(boardColors(look), ".pcb-svg", active)}`;
-    // The board takes a tint of the solder mask color, so a change of the mask shows here too.
     return `${base}\n.pcb-svg .board-fill{fill:${mixHex(colors.board, look.mask, theme === "dark" ? 0.22 : 0.14)}}`;
   }, [colors, colorsMode, look, active, theme]);
   const selCss = useMemo(() => {
     const rules: string[] = [];
     const sel = selection;
     if (sel?.kind === "component") {
-      const a = `.pcb-svg [data-cmp="${cssId(sel.id)}"]`;
+      const a = `.pcb-svg [data-cmp="${cssString(sel.id)}"]`;
       rules.push(`${a}.pad{stroke:${colors.select};stroke-width:2.5px;vector-effect:non-scaling-stroke}`, `${a}.silk,${a}.courtyard{stroke:${colors.select}}`, `${a}.silk-text{fill:${colors.select}}`);
       if (drag) rules.push(`${a}{opacity:.18}`);
     }
-    if (sel?.kind === "parts") for (const id of sel.ids) rules.push(`.pcb-svg [data-cmp="${cssId(id)}"].pad{stroke:${colors.select};stroke-width:2.5px;vector-effect:non-scaling-stroke}`);
+    if (sel?.kind === "parts") for (const id of sel.ids) rules.push(`.pcb-svg [data-cmp="${cssString(id)}"].pad{stroke:${colors.select};stroke-width:2.5px;vector-effect:non-scaling-stroke}`);
     if (sel?.kind === "trace" || sel?.kind === "via") {
       const net = nets.netOfElement.get(sel.id);
-      if (net) rules.push(`.pcb-svg :is(.trace,.pad,.via){opacity:.28}`, `.pcb-svg [data-net="${cssId(net)}"]{opacity:1}`);
-      rules.push(`.pcb-svg [data-id="${cssId(sel.id)}"].trace{stroke:${colors.select}}`, `.pcb-svg [data-id="${cssId(sel.id)}"].via{fill:${colors.select}}`);
+      if (net) rules.push(`.pcb-svg :is(.trace,.pad,.via){opacity:.28}`, `.pcb-svg [data-net="${cssString(net)}"]{opacity:1}`);
+      rules.push(`.pcb-svg [data-id="${cssString(sel.id)}"].trace{stroke:${colors.select}}`, `.pcb-svg [data-id="${cssString(sel.id)}"].via{fill:${colors.select}}`);
     }
-    if (route?.net) rules.push(`.pcb-svg [data-net="${cssId(route.net)}"].pad{stroke:${colors.select};stroke-width:1.5px;vector-effect:non-scaling-stroke}`);
+    if (route?.net) rules.push(`.pcb-svg [data-net="${cssString(route.net)}"].pad{stroke:${colors.select};stroke-width:1.5px;vector-effect:non-scaling-stroke}`);
     if (finding) {
       for (const id of finding.ids) {
-        const a = `.pcb-svg [data-id="${cssId(id)}"]`;
+        const a = `.pcb-svg [data-id="${cssString(id)}"]`;
         rules.push(`${a}.trace,${a}.silk{stroke:${colors.problem}}`, `${a}:is(.pad,.via,.pour){stroke:${colors.problem};stroke-width:2.5px;vector-effect:non-scaling-stroke}`, `${a}.silk-text{fill:${colors.problem}}`);
       }
     }
@@ -395,7 +362,7 @@ export function PcbView() {
       }
     }
     return { top: out.top.join(""), bottom: out.bottom.join("") };
-  }, [rev, cj]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rev, cj]);
   const boardFill = colorsMode === "board" ? look.mask : mixHex(colors.board, look.mask, theme === "dark" ? 0.22 : 0.14);
 
   const v = viewRef.current;
@@ -403,7 +370,6 @@ export function PcbView() {
   const hidden = (g: LayerGroup) => layers[g] === "hide" || (colorsMode === "board" && (g.endsWith(active === "top" ? "bottom" : "top") || g === "courtyard" || g === "fab"));
   const selBox = selection?.kind === "component" ? scene.components.get(selection.id) : undefined;
 
-  // Markers in screen coordinates, with near findings in one square.
   const clusters: { x: number; y: number; items: typeof findings }[] = [];
   if (showMarkers && !drag) {
     for (const f of findings) {
@@ -460,7 +426,6 @@ export function PcbView() {
           {selBox && !drag && <rect className="sel-box" x={selBox.minX - 0.3} y={selBox.minY - 0.3} width={selBox.maxX - selBox.minX + 0.6} height={selBox.maxY - selBox.minY + 0.6} />}
           {route && (
             <g className="route-preview">
-              {/* The corridor that the trace keeps free: the trace width plus the clearance on both sides. */}
               <path className="route-corridor" d={routePath([...route.points, ...preview.slice(1)])} stroke={colors.select} strokeWidth={route.width + 2 * route.clearance} />
               {[...route.points, ...preview.slice(1)].map((p, i, all) =>
                 i === 0 || all[i - 1].layer !== p.layer ? null : (

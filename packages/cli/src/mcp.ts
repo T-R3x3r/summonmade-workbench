@@ -1,31 +1,19 @@
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fromJsonSchema, McpServer, type ToolAnnotations } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { ApiError, Client } from "./client";
-import { writeConfig } from "./config";
+import { configPath, keyHint, saveSecret, saveSignIn } from "./config";
 import { mediaType } from "./media";
-import { checkBoard, checkPaths, designFiles, exportBoard, kicadCheck, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
+import { checkBoard, checkPaths, designFiles, exportBoard, kicadCheck, readDesignFile, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
 import { operations, type JsonSchema, type Operation } from "./spec";
-import { VERSION } from "./version";
+import { version as VERSION } from "../package.json";
 
-/**
- * The local MCP server of the Workbench (`summonmade mcp`), on standard input and output.
- *
- * Local tools check files on the computer against the standard factory profile, check and export
- * boards, and run KiCad ERC and DRC; they need no account. Platform tools are the operations of the
- * summonmade.com API, one tool per operation, built from the OpenAPI document: upload_file reads a
- * file from a local path, and tools that answer with a file save the file to a local path or return
- * a picture. Platform tools use the sign-in of the CLI (summonmade login) or SUMMONMADE_API_KEY.
- */
-
-/** The API operations that work without a sign-in. */
 const WITHOUT_SIGN_IN = new Set(["agentSignUp", "getCatalog", "getCatalogOptions"]);
 
-export interface ServeOptions {
+interface ServeOptions {
   url?: string;
   apiKey?: string;
-  /** The name that order events show for changes; else SUMMONMADE_AGENT, else the name of the MCP client. */
   agent?: string;
 }
 
@@ -40,18 +28,23 @@ Local tools (no account needed):
 
 Platform tools call the summonmade.com API as the signed-in account. The usual way to order: create_order, upload_file for each file (a local path), submit_order, get_order until the status is quoted, show the person quote.review and the total, and call pay_order with that total only after the person says yes. pay_order gives a payment page for the person. Never promise a price or a date before get_order shows the quote.`;
 
-/** listOrders → list_orders */
+export function toolSummary(op: Operation) {
+  if (op.id === "agentSignUp") return "Create an agent account and save the sign-in on this computer.";
+  if (op.id === "createApiKey") return "Create an API key and save the key in a private file. Move the key to a secret store and delete the file.";
+  if (op.id === "createWebhook") return "Create a webhook and save the signing secret in a private file. Move the secret to a secret store and delete the file.";
+  return op.summary;
+}
+
 export const toolName = (id: string) => id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
-/** The tool's name for a path parameter: "id" after /orders/ is orderId, after /webhooks/ webhookId. */
-export function paramName(op: Operation, name: string) {
+/** "id" after /orders/ is orderId, after /webhooks/ webhookId. */
+function paramName(op: Operation, name: string) {
   if (name !== "id") return name;
   const segment = /\/([a-z-]+)\/\{id\}/.exec(op.path)?.[1] ?? "item";
   return `${segment.replace(/s$/, "").replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())}Id`;
 }
 
-/** The JSON Schema of a tool's input: path and query parameters, then body fields or a local file. */
-export function toolInput(op: Operation): JsonSchema {
+function toolInput(op: Operation): JsonSchema {
   const properties: Record<string, JsonSchema> = {};
   const required: string[] = [];
   for (const p of op.params) {
@@ -79,8 +72,7 @@ const text = (value: string) => [{ type: "text" as const, text: value }];
 const json = (value: unknown) => ({ content: text(JSON.stringify(value, null, 2)), structuredContent: value as Record<string, unknown> });
 const failure = (message: string) => ({ content: text(message), isError: true });
 
-/** Calls the API operation of a platform tool. */
-export async function callTool(client: Client, op: Operation, input: Record<string, unknown>) {
+async function callTool(client: Client, op: Operation, input: Record<string, unknown>) {
   const path: Record<string, string> = {};
   const query: Record<string, unknown> = {};
   for (const p of op.params) {
@@ -92,17 +84,23 @@ export async function callTool(client: Client, op: Operation, input: Record<stri
   let body: { json?: unknown; bytes?: Uint8Array; contentType?: string } = {};
   if (op.body?.kind === "binary") {
     const file = String(input.file ?? "");
-    if (!existsSync(file) || !statSync(file).isFile()) return failure(`${file} is not a file on this computer.`);
     path.name ??= basename(file);
-    body = { bytes: new Uint8Array(readFileSync(file)), contentType: mediaType(path.name) };
+    body = { bytes: readDesignFile(file), contentType: mediaType(path.name) };
   } else if (op.body?.kind === "json") {
     const fields = Object.keys(op.body.schema.properties ?? {});
     body = { json: Object.fromEntries(fields.filter((f) => input[f] !== undefined).map((f) => [f, input[f]])) };
   }
-  const result = await client.call(op, { path, query, ...body });
+  const result = await client.call(op, { path, query, ...body, auth: op.id !== "agentSignUp" });
   if (op.id === "agentSignUp") {
-    const key = (result as { apiKey?: string }).apiKey;
-    if (key) writeConfig({ apiKey: key, oauth: undefined });
+    const { apiKey, ...rest } = result as { apiKey: string };
+    saveSignIn(client.url, { apiKey });
+    return json({ ...rest, key: keyHint(apiKey), savedIn: configPath() });
+  }
+  if (op.id === "createApiKey" || op.id === "createWebhook") {
+    const { apiKey, secret, ...rest } = result as { apiKey?: string; secret?: string };
+    const value = apiKey ?? secret;
+    if (!value) return failure("The server returned no secret. Check the account before trying again.");
+    return json({ ...rest, savedIn: saveSecret(value) });
   }
   if (!(result instanceof Uint8Array)) return json(result);
   const saveTo = typeof input.saveTo === "string" && input.saveTo ? input.saveTo : undefined;
@@ -121,6 +119,8 @@ interface LocalTool {
   title: string;
   description: string;
   input: JsonSchema;
+  /** True for a tool that writes or replaces files. */
+  writes?: boolean;
   run(input: Record<string, any>): Promise<unknown> | unknown;
 }
 
@@ -173,6 +173,7 @@ export const localTools: LocalTool[] = [
     title: "Export the files of a board",
     description: "Writes the manufacturing files of a board: Gerber and drill files with a Gerber zip, the BOM, the pick and place file and KiCad files.",
     input: { type: "object", properties: { file: path("The board file."), outDir: path("The folder for the files; <board>-files next to the board without it.") }, required: ["file"] },
+    writes: true,
     run: ({ file, outDir }) => exportBoard(file, outDir),
   },
   {
@@ -196,6 +197,7 @@ export const localTools: LocalTool[] = [
       },
       required: ["file"],
     },
+    writes: true,
     run: ({ file, out, force }) => writeKicadRules(file, out, force === true),
   },
   {
@@ -209,8 +211,7 @@ export const localTools: LocalTool[] = [
 
 const binaryNote = (op: Operation) => (op.binaryResponse ? " Give saveTo to save the file on this computer." : "");
 
-/** The MCP server with the local tools and the platform tools. */
-export function createServer(options: ServeOptions = {}) {
+function createServer(options: ServeOptions) {
   const mcp = new McpServer({ name: "summonmade", title: "Summonmade Workbench", version: VERSION }, { instructions });
   let client: Client | undefined;
   const clientFor = () => {
@@ -226,7 +227,7 @@ export function createServer(options: ServeOptions = {}) {
         title: tool.title,
         description: tool.description,
         inputSchema: fromJsonSchema(tool.input as never),
-        annotations: { title: tool.title, readOnlyHint: tool.name !== "export_board_file", destructiveHint: false, openWorldHint: false },
+        annotations: { title: tool.title, readOnlyHint: !tool.writes, destructiveHint: Boolean(tool.writes), openWorldHint: false },
       },
       (async (input: Record<string, unknown>) => {
         try {
@@ -240,17 +241,17 @@ export function createServer(options: ServeOptions = {}) {
   for (const op of operations) {
     const name = toolName(op.id);
     const annotations: ToolAnnotations = {
-      title: op.summary.replace(/\.$/, ""),
-      readOnlyHint: op.method === "GET",
-      destructiveHint: op.method === "DELETE" || /cancel/i.test(op.id),
+      title: toolSummary(op).replace(/\.$/, ""),
+      readOnlyHint: op.method === "GET" && !op.binaryResponse,
+      destructiveHint: op.binaryResponse || op.method === "DELETE" || /cancel/i.test(op.id),
       idempotentHint: op.method === "GET" || op.method === "PUT",
-      openWorldHint: false,
+      openWorldHint: true,
     };
     mcp.registerTool(
       name,
       {
         title: annotations.title,
-        description: [op.summary, op.description, binaryNote(op)].filter(Boolean).join(" ").trim(),
+        description: [toolSummary(op), op.description, binaryNote(op)].filter(Boolean).join(" ").trim(),
         inputSchema: fromJsonSchema(toolInput(op) as never),
         annotations,
       },
@@ -270,8 +271,7 @@ export function createServer(options: ServeOptions = {}) {
   return mcp;
 }
 
-/** Serves the MCP server on standard input and output until the client closes the connection. */
-export async function serve(options: ServeOptions = {}) {
+export async function serve(options: ServeOptions) {
   const handle = serveStdio(() => createServer(options), { onerror: (error) => process.stderr.write(`summonmade mcp: ${error.message}\n`) });
   await new Promise<void>((resolve) => {
     process.stdin.on("end", resolve);

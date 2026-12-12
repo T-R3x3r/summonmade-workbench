@@ -38,8 +38,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-      - run: node packages/cli/scripts/smoke.mjs
       - name: Pack the CLI
         id: pack
         run: |
@@ -154,6 +152,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - name: Download the CLI package of the release
         env:
@@ -167,7 +166,7 @@ jobs:
         run: echo "$EXPECTED  summonmade.tgz" | sha256sum --check
       - name: Publish with provenance
         run: |
-          npm install --global npm@11
+          npm install --global --ignore-scripts npm@11.21.3
           version="$(tar -xzOf summonmade.tgz package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
           if ! npm view summonmade version > /dev/null 2>&1; then
             echo "::notice::The summonmade package is not on npm yet. The first version goes to npm by hand; trusted publishing works from the next release."

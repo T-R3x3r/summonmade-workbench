@@ -1,10 +1,4 @@
-/**
- * Refreshes openapi.json, the copy of the API description that the commands and the MCP tools are
- * built from. The copy leaves out the operations and schemas for administrators.
- *
- *   node scripts/update-openapi.mjs [address]       write openapi.json
- *   node scripts/update-openapi.mjs --check         exit 1 when the copy differs from the live API
- */
+// node scripts/update-openapi.mjs [address] [--check]: the copy leaves out the operations and schemas for administrators.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +18,6 @@ for (const [path, methods] of Object.entries(document.paths)) {
   if (path.startsWith("/api/v1/admin")) delete document.paths[path];
   else for (const [method, op] of Object.entries(methods)) if (op.tags?.includes("admin")) delete methods[method];
 }
-/** Schemas that no operation outside the admin operations names. */
 const used = new Set();
 const walk = (value) => {
   if (Array.isArray(value)) return value.forEach(walk);

@@ -1,11 +1,6 @@
-/**
- * Rule checks of a board. The checks of @tscircuit/checks cover clearances, connectivity, placement
- * and pours; the Summonmade checks in this file cover the manufacturing limits that @tscircuit/checks
- * does not check (trace width, drill sizes, annular ring, hole spacing, silkscreen, board size).
- * Every result becomes a Finding with a number, a place on the board and the ids of the elements
- * to highlight, so people see the same results as agents.
- */
 import * as tsc from "@tscircuit/checks";
+import { drillShape, elementShape, shapeBox, shapeGap } from "../editor/core/shapes";
+import { Grid, growBox } from "../model/grid";
 import type { CircuitJson, El } from "../model/types";
 import { buildNetIndex, elementId } from "../model/nets";
 import { ratedVoltageOf } from "../model/parts";
@@ -15,7 +10,6 @@ import { displayText } from "../render/scene";
 export type Severity = "error" | "warning" | "note";
 
 export interface Finding {
-  /** The number on the board and in the list, 1 for the first finding. */
   n: number;
   key: string;
   severity: Severity;
@@ -42,14 +36,7 @@ export type RuleKey =
   | "pours"
   | "netlist";
 
-export interface RuleInfo {
-  key: RuleKey;
-  title: string;
-  by: string;
-}
-
-/** What each rule checks and which code checks it. */
-export const RULES: RuleInfo[] = [
+export const RULES: { key: RuleKey; title: string; by: string }[] = [
   { key: "trace_width", title: "Trace width", by: "Summonmade" },
   { key: "clearance", title: "Copper clearance: pad, trace and via", by: "tscircuit" },
   { key: "drill", title: "Drill sizes", by: "Summonmade" },
@@ -65,7 +52,6 @@ export const RULES: RuleInfo[] = [
   { key: "netlist", title: "Pins and nets from the schematic", by: "tscircuit" },
 ];
 
-/** Manufacturing rules that neither set of checks covers yet. */
 export const MISSING_RULES = [
   "Solder mask web between pads",
   "Copper slivers and acid traps",
@@ -77,10 +63,8 @@ export const MISSING_RULES = [
 
 export interface CheckRun {
   findings: Finding[];
-  /** Milliseconds per check. */
   timings: { name: string; ms: number; count: number }[];
   limits: FactoryLimits;
-  /** Results that the checks dropped as artifacts of the KiCad import, with the reason. */
   dropped: { reason: string; count: number }[];
   totalMs: number;
 }
@@ -89,16 +73,14 @@ type Raw = Omit<Finding, "n">;
 
 const escapeWord = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * Removes the names of suppliers from messages of the parts engine: each hidden word of the profile
- * becomes "catalog", and the phrases about supplier parts become plain words.
- */
-export const sanitize = (s: string, hiddenWords: string[] = []) =>
-  (hiddenWords.length ? s.replace(new RegExp(`\\b(${hiddenWords.map(escapeWord).join("|")})\\b:?\\s*`, "gi"), "catalog ") : s)
-    .replace(/supplier part catalog/gi, "catalog part")
-    .replace(/supplier footprint catalog/gi, "catalog footprint")
+export function sanitize(s: string, hiddenWords: string[] = []): string {
+  const names = hiddenWords.map(escapeWord).join("|");
+  const named = names ? s.replace(new RegExp(`\\b(?:${names})\\b(?:\\s*:\\s*[\\w.-]+|\\s*\\([^)]*\\))?`, "gi"), "catalog") : s;
+  return named
+    .replace(/\bsupplier (part|footprint) (?:of the )?catalog\b/gi, "catalog $1")
     .replace(/\bsupplier part numbers?\b/gi, "part number")
     .replace(/\bsupplier parts?\b/gi, "catalog part");
+}
 
 const point = (e: El | undefined): { x: number; y: number } | undefined => {
   if (!e) return undefined;
@@ -110,11 +92,25 @@ const point = (e: El | undefined): { x: number; y: number } | undefined => {
   return undefined;
 };
 
+// The spatial index in the board checks increments integer cell coordinates.
+function checkMeasurements(point: Record<string, unknown>) {
+  for (const [key, value] of Object.entries(point)) {
+    if (typeof value !== "number" || !/(^|_)(x|y|width|height|diameter|radius)$/.test(key)) continue;
+    if (!Number.isSafeInteger(Math.round(value * 1000)))
+      throw new Error("A board measurement is outside the numeric range. Check the dimensions and export the board again.");
+  }
+}
+
 export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT_LIMITS, onProgress?: (name: string) => void): Promise<CheckRun> {
   const t0 = performance.now();
   const els = cj as El[];
   const byId = new Map<string, El>();
   for (const e of els) {
+    if (e.type.startsWith("pcb_")) {
+      checkMeasurements(e);
+      if (e.center) checkMeasurements(e.center);
+      for (const points of [e.route, e.outline, e.points]) if (Array.isArray(points)) for (const point of points) checkMeasurements(point);
+    }
     const id = elementId(e);
     if (id) byId.set(id, e);
   }
@@ -211,12 +207,9 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
     }
   });
 
-  type Hole = { id: string; x: number; y: number; d: number; kind: string };
-  const holes: Hole[] = [];
   own("Drills, vias and annular rings", () => {
     for (const e of els) {
       if (e.type === "pcb_via") {
-        holes.push({ id: e.pcb_via_id, x: e.x, y: e.y, d: e.hole_diameter, kind: "via" });
         if (e.hole_diameter < limits.minViaDrill - 1e-6) add({ key: `vdrill-${e.pcb_via_id}`, severity: sev("minViaDrill"), rule: "drill", message: `Via drill is ${mm(e.hole_diameter)}. The factory needs at least ${mm(limits.minViaDrill)}.`, x: e.x, y: e.y, ids: [e.pcb_via_id] });
         if (e.outer_diameter < limits.minViaDiameter - 1e-6) add({ key: `vdia-${e.pcb_via_id}`, severity: sev("minViaDiameter"), rule: "via", message: `Via is ${mm(e.outer_diameter)} across. The factory needs at least ${mm(limits.minViaDiameter)}.`, x: e.x, y: e.y, ids: [e.pcb_via_id] });
         const ring = (e.outer_diameter - e.hole_diameter) / 2;
@@ -226,7 +219,6 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
         const id = elementId(e);
         const d = e.hole_diameter ?? Math.min(e.hole_width ?? Infinity, e.hole_height ?? Infinity);
         if (!Number.isFinite(d)) continue;
-        holes.push({ id, x: e.x, y: e.y, d, kind: e.type === "pcb_hole" ? "hole" : "plated hole" });
         const [minD, minKey]: [number, LimitKey] = e.type === "pcb_hole" ? [limits.minNpthDrill, "minNpthDrill"] : [limits.minDrill, "minDrill"];
         if (d < minD - 1e-6) add({ key: `drill-${id}`, severity: sev(minKey), rule: "drill", message: `${e.type === "pcb_hole" ? "Unplated hole" : "Drill"} is ${mm(d)}. The factory needs at least ${mm(minD)}.`, x: e.x, y: e.y, ids: [id] });
         if (d > limits.maxDrill + 1e-6) add({ key: `maxdrill-${id}`, severity: sev("maxDrill"), rule: "drill", message: `Drill is ${mm(d)}. The factory drills at most ${mm(limits.maxDrill)}.`, x: e.x, y: e.y, ids: [id] });
@@ -239,46 +231,34 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
     }
   });
 
+  const holes = els.filter((e) => e.type === "pcb_hole" || e.type === "pcb_plated_hole" || e.type === "pcb_via").map((e) => {
+    const shape = drillShape(e);
+    return { id: elementId(e), type: e.type, shape, box: shapeBox(shape) };
+  });
   own("Hole to hole", () => {
-    const cell = 3;
-    const grid = new Map<string, Hole[]>();
-    for (const h of holes) {
-      const k = `${Math.floor(h.x / cell)}:${Math.floor(h.y / cell)}`;
-      (grid.get(k) ?? grid.set(k, []).get(k)!).push(h);
-    }
-    const seen = new Set<string>();
+    const grid = new Grid(holes);
+    const reach = Math.max(limits.minHoleToHole, limits.minViaHoleToHole);
     for (const a of holes) {
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++)
-          for (const b of grid.get(`${Math.floor(a.x / cell) + dx}:${Math.floor(a.y / cell) + dy}`) ?? []) {
-            if (a.id >= b.id) continue;
-            const gap = Math.hypot(a.x - b.x, a.y - b.y) - (a.d + b.d) / 2;
-            const k = `${a.id}|${b.id}`;
-            const [min, key]: [number, LimitKey] = a.kind === "via" && b.kind === "via" ? [limits.minViaHoleToHole, "minViaHoleToHole"] : [limits.minHoleToHole, "minHoleToHole"];
-            if (gap < min - 1e-6 && !seen.has(k)) {
-              seen.add(k);
-              add({ key: `h2h-${k}`, severity: sev(key), rule: "hole_spacing", message: `Two holes are ${mm(Math.max(0, gap))} apart. The factory needs at least ${mm(min)}.`, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ids: [a.id, b.id] });
-            }
-          }
+      for (const b of grid.query(growBox(a.box, reach))) {
+        if (a.id >= b.id) continue;
+        const key = a.type === "pcb_via" && b.type === "pcb_via" ? "minViaHoleToHole" : "minHoleToHole";
+        const { d, x, y } = shapeGap(a.shape, b.shape);
+        if (d < limits[key] - 1e-6) add({ key: `h2h-${JSON.stringify([a.id, b.id])}`, severity: sev(key), rule: "hole_spacing", message: `Two holes are ${mm(Math.max(0, d))} apart. Move the holes at least ${mm(limits[key])} apart.`, x, y, ids: [a.id, b.id] });
+      }
     }
   });
 
   own("Unplated hole to pad", () => {
-    // tscircuit checks unplated holes against traces only; pads of the same footprint can come
-    // too close as well, for example the locating pegs of a connector.
-    const pads = els.filter((e) => e.type === "pcb_smtpad" && e.shape !== "polygon");
-    for (const h of els) {
-      if (h.type !== "pcb_hole") continue;
-      const r = (h.hole_diameter ?? Math.max(h.hole_width ?? 0, h.hole_height ?? 0)) / 2;
-      for (const pad of pads) {
-        const rot = ((pad.ccw_rotation ?? 0) % 180 + 180) % 180;
-        const [w, hgt] = pad.shape === "circle" ? [pad.radius * 2, pad.radius * 2] : rot > 45 && rot < 135 ? [pad.height, pad.width] : [pad.width, pad.height];
-        const dx = Math.max(Math.abs(h.x - pad.x) - w / 2, 0);
-        const dy = Math.max(Math.abs(h.y - pad.y) - hgt / 2, 0);
-        const gap = Math.hypot(dx, dy) - r;
-        if (gap < limits.minHoleToTrack - 1e-6) {
-          add({ key: `hpad-${h.pcb_hole_id}-${pad.pcb_smtpad_id}`, severity: sev("minHoleToTrack"), rule: "clearance", message: `An unplated hole is ${mm(Math.max(0, gap))} from a pad. The factory needs at least ${mm(limits.minHoleToTrack)}.`, x: (h.x + pad.x) / 2, y: (h.y + pad.y) / 2, ids: [h.pcb_hole_id, pad.pcb_smtpad_id] });
-        }
+    // tscircuit checks unplated holes against traces only.
+    const pads = new Grid(els.filter((e) => e.type === "pcb_smtpad").map((e) => {
+      const shape = elementShape(e)!;
+      return { id: elementId(e), shape, box: shapeBox(shape) };
+    }));
+    for (const hole of holes) {
+      if (hole.type !== "pcb_hole") continue;
+      for (const pad of pads.query(growBox(hole.box, limits.minHoleToTrack))) {
+        const { d, x, y } = shapeGap(hole.shape, pad.shape);
+        if (d < limits.minHoleToTrack - 1e-6) add({ key: `hpad-${hole.id}-${pad.id}`, severity: sev("minHoleToTrack"), rule: "clearance", message: `An unplated hole is ${mm(Math.max(0, d))} from a pad. Leave at least ${mm(limits.minHoleToTrack)} between the hole and the pad.`, x, y, ids: [hole.id, pad.id] });
       }
     }
   });
@@ -310,7 +290,6 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
             const rot = ((pad.ccw_rotation ?? 0) % 180 + 180) % 180;
             const [w2, h2] = rot > 45 && rot < 135 ? [hh, hw] : [hw, hh];
             if (Math.max(a.x, b.x) < pad.x - w2 || Math.min(a.x, b.x) > pad.x + w2 || Math.max(a.y, b.y) < pad.y - h2 || Math.min(a.y, b.y) > pad.y + h2) continue;
-            // The segment enters the box around the pad when the closest point of the segment to the pad center lies inside the box.
             const dx = b.x - a.x;
             const dy = b.y - a.y;
             const len = dx * dx + dy * dy;
@@ -332,7 +311,6 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
         }
       }
     }
-    // One finding for every thin silkscreen line of the board, with the footprints named.
     if (thin.length) {
       const refs = [...new Set(thin.map((e) => names.get(e.pcb_component_id) ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
       const widths = [...new Set(thin.map((e) => mm(e.stroke_width)))].join(", ");
@@ -340,8 +318,7 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
       const p = thin[0].route[0];
       add({ key: "silk-width", severity: sev("minSilkWidth"), rule: "silkscreen", message: `${thin.length} silkscreen lines are ${widths} wide (${list}). The factory prints lines from ${mm(limits.minSilkWidth)}; thinner lines can fade.`, x: p.x, y: p.y, ids: thin.map((e) => e.pcb_silkscreen_path_id) });
     }
-    // One finding per footprint. Silkscreen on a pad is a warning; silkscreen near a pad is a note,
-    // because the factory only trims the line there.
+    // Silkscreen near a pad is only a note: the factory trims the line there.
     for (const [k, v] of overPad) {
       const ref = names.get(k);
       const who = ref ? `${ref}: silkscreen` : "Silkscreen";
@@ -359,8 +336,6 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
     }
   });
 
-  // One note for the placed capacitors without a rated voltage and without a part number: the BOM
-  // then names no voltage, and the part match of the factory can take a part of any rating.
   own("Capacitor voltage", () => {
     const placed = new Map(els.filter((e) => e.type === "pcb_component" && !e.do_not_place).map((e) => [e.source_component_id as string, e]));
     const unrated = els.filter(
@@ -400,7 +375,6 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
     if (hi > hiLimit) add({ key: "board-large", severity: "error", rule: "board_size", message: `Board is ${mm(w)} by ${mm(h)}. The factory makes boards up to ${mm(hiLimit)}.`, ...at, ids: [board.pcb_board_id] });
   });
 
-  // Errors and warnings that the compiler or the parts engine wrote into the Circuit JSON.
   for (const e of els) {
     if (!/_error$|_warning$/.test(e.type) || e.type.startsWith("schematic")) continue;
     if (/^source_pin_missing_trace|missing_sheet/.test(e.type)) continue;
@@ -408,7 +382,6 @@ export async function runChecks(cj: CircuitJson, limits: FactoryLimits = DEFAULT
     raw.push({ key: elementId(e) || e.type, severity: /_error$/.test(e.type) ? "error" : style ? "note" : "warning", rule: e.type.startsWith("source") || e.type.startsWith("supplier") ? "netlist" : "placement", message: sanitize(String(e.message ?? e.type), limits.hiddenWords), ...locate(e), source: "tscircuit" });
   }
 
-  // Numbers: errors first, then warnings and notes; inside a group from left to right, top to bottom.
   const rank: Record<Severity, number> = { error: 0, warning: 1, note: 2 };
   const unique = [...new Map(raw.map((r) => [r.key, r])).values()];
   unique.sort((a, b) => rank[a.severity] - rank[b.severity] || (b.y ?? 0) - (a.y ?? 0) || (a.x ?? 0) - (b.x ?? 0));

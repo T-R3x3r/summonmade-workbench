@@ -1,14 +1,6 @@
 # The factory profile
 
-A factory profile is one JSON file with the manufacturing rules of one factory: limits, advice and facts for circuit boards, board assembly, 3D printing, CNC machining and sheet metal. The Workbench ships the standard factory profile, [`packages/core/profiles/standard.json`](../packages/core/profiles/standard.json): the rules of the factory that makes Summonmade orders today.
-
-| Process | Rules |
-| --- | --- |
-| Circuit boards (`pcb`) | 104 |
-| Board assembly (`pcb-assembly`) | 33 |
-| 3D printing (`3d-print`) | 41 |
-| CNC machining (`cnc`) | 19 |
-| Sheet metal (`sheet-metal`) | 14 |
+A factory profile is one JSON file with the manufacturing rules of one factory: limits, advice and facts for circuit boards (`pcb`), board assembly (`pcb-assembly`), 3D printing (`3d-print`), CNC machining (`cnc`) and sheet metal (`sheet-metal`). The Workbench ships the standard factory profile, [`packages/core/profiles/standard.json`](../packages/core/profiles/standard.json): the rules of the factory that makes Summonmade orders today. [`schema.json`](../packages/core/profiles/schema.json) describes the format.
 
 Every check reads the profile: the file checks (`summonmade check`), the board checks (`summonmade board check`, the PCB editor), the MCP tools, the desktop app and the upload checks on summonmade.com. When the profile changes, every check changes with the profile.
 
@@ -48,11 +40,11 @@ summonmade profile --json               # the rules as JSON, for scripts and age
 
 1. Read the source page again. Change the value, the `quote`, and the `read` day of the source.
 2. Set `version` of the profile to the day of the change.
-3. Add a case to `packages/core/profiles/tests/rule-cases.json` when the change adds a variant.
+3. Check each new variant with a design file in the CLI integration tests.
 4. Run `npm test`.
 
 ## Add a profile
 
 Copy `packages/core/profiles/standard.json` to `<id>.json` in the same folder and change `id`, `title`, `sources` and the rules. The schema in `packages/core/profiles/schema.json` describes every field; editors that read JSON Schema check the file while you type.
 
-In code, `validateProfile(json)` from `@summonmade/workbench-core/profile` lists the problems of a profile file, and `rule(id, context, profile)` picks the variant of a rule for a design.
+In code, `rule(id, context, profile)` from `@summonmade/workbench-core/profile` picks the variant of a rule for a design.

@@ -1,8 +1,3 @@
-/*
- * The desktop app in the Summonmade style: black, white and the kraft accent, 1 px lines, boxy
- * shapes, buttons with two corners cut on the angle of the logo box, and Summonmade Sans from
- * summonmade.com (the system font without the network).
- */
 @font-face {
   font-family: "Summonmade Sans";
   font-weight: 400;
@@ -84,12 +79,7 @@ input[type="search"] { flex: 1; min-width: 0; }
 
 .app { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; }
 
-/*
- * The top bar is also the title bar of the window. The free areas carry data-tauri-drag-region:
- * a drag moves the window, a double-click maximizes or restores the window. On macOS the native
- * traffic lights sit at the left of the bar; on Windows and Linux the app draws the window
- * buttons at the right.
- */
+/* The bar is the title bar of the window; on macOS the native traffic lights sit at its left. */
 .bar { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 0 0 16px; border-bottom: 1px solid var(--line); min-width: 0; user-select: none; -webkit-user-select: none; }
 .bar.macos { padding: 0 16px 0 84px; }
 .bar.web { padding: 0 16px; }
@@ -155,7 +145,6 @@ th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical
 .mesh-stage canvas { display: block; }
 .mesh-view figcaption { margin-top: 6px; }
 
-/* A Markdown file, such as the assembly guide: steps under headings, pictures at the width of the text. */
 .guide .md { max-width: 760px; line-height: 1.65; }
 .md > * { margin: 0; }
 .md > * + * { margin-top: 14px; }
@@ -180,7 +169,6 @@ th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical
 .board .pcb-editor { height: 100%; }
 .board-note { position: absolute; left: 16px; bottom: 12px; margin: 0; padding: 6px 12px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
 
-/* A narrow window or a phone: the bar wraps, and the list of files sits above the open file. */
 @media (max-width: 760px) {
   .bar { flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
   .bar .spacer { display: none; }

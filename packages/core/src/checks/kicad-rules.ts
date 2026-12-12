@@ -1,24 +1,17 @@
 import { type Context, context, type Profile, profile, rule } from "./profile";
 
-/**
- * A KiCad custom design rules file (.kicad_dru) with the limits of a factory profile for one board, so
- * that the design rule check of KiCad tests the same numbers as the Workbench. Every rule name starts
- * with "summonmade" and holds the rule id of the profile.
- */
-
-/** The words in the first comment of every rules file that the Workbench writes. */
+/** In the first comment of every rules file that the Workbench writes. */
 export const KICAD_RULES_MARK = "Summonmade factory profile";
 
 interface KicadRule {
-  /** The rule id in the factory profile. */
   id: string;
   /** The KiCad constraint that takes the minimum of the rule. */
   constraint: string;
   condition?: string;
   layer?: string;
-  /** Values that choose the variant of the profile rule, on top of the board context. */
+  /** Values that choose the variant of the rule, on top of the board context. */
   extra?: Context;
-  /** Words after the rule id, for a rule that appears twice. */
+  /** For a rule that appears twice. */
   suffix?: string;
 }
 
@@ -43,7 +36,7 @@ const RULES: KicadRule[] = [
   { id: "pcb.silk.width", constraint: "text_thickness", layer: '"?.Silkscreen"' },
 ];
 
-/** The copper finishes of the KiCad stackup, lower case, and the finish ids of the profile. */
+/** The copper finishes of the KiCad stackup, lower case. */
 const KICAD_FINISHES: Record<string, string> = {
   "hal lead-free": "hasl-lead-free",
   "hal snpb": "hasl",
@@ -57,12 +50,11 @@ const KICAD_FINISHES: Record<string, string> = {
   "hard gold": "hard-gold",
 };
 
-/** The finish id of the profile for a copper finish of the KiCad stackup, such as "HAL lead-free". */
 export const finishOfKicad = (name: string | undefined) => (name ? KICAD_FINISHES[name.toLowerCase()] : undefined);
 
 const mm = (value: number) => `${Number(value.toFixed(4))}mm`;
 
-/** The rules file for a board; `known` holds the facts of the board, and the defaults of the pcb process fill in the rest. */
+/** `known` holds the facts of the board; the defaults of the pcb process fill in the rest. */
 export function kicadRules(known: Context = {}, source: Profile = profile): string {
   const ctx = context("pcb", known, source);
   const blocks: string[] = [];

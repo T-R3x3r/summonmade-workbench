@@ -1,10 +1,3 @@
-/**
- * A web worker of one editor: fills the copper zones again or runs the full rule checks off the
- * main thread. An editor starts two of these workers, one for each kind of job, so a refill never
- * waits for a long check. Messages: { id, kind: "warm" }, { id, kind: "refill", cj, req } and
- * { id, kind: "checks", cj, limits }. Answers: { id, result }, { id, step } while the checks run,
- * or { id, error }.
- */
 import { runChecks } from "../../checks/run";
 import { refillPours, warmRefill } from "./refill";
 

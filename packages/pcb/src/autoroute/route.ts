@@ -1,9 +1,5 @@
-/**
- * Runs the tscircuit capacity autorouter on a board and returns the board with the new traces.
- * Works in a web worker and in Node.
- */
-import * as autorouter from "./solver";
 import type { CircuitJson, El } from "../model/types";
+import { AutoroutingPipelineSolver } from "./solver";
 import { fromSimplifiedTraces, toSimpleRouteJson, type RouteSettings } from "./srj";
 
 export interface RouteResult {
@@ -20,18 +16,20 @@ export function autoroute(cj: CircuitJson, settings: RouteSettings, onProgress?:
   const t0 = performance.now();
   const srj = toSimpleRouteJson(cj, settings);
   if (!srj.connections.length) return { cj, connections: 0, traces: 0, vias: 0, ms: 0, solved: true };
-  const solver = new autorouter.AutoroutingPipelineSolver(srj);
+  const failed = (error: string): RouteResult => ({ cj, connections: srj.connections.length, traces: 0, vias: 0, ms: Math.round(performance.now() - t0), solved: false, error });
+  const solver = new AutoroutingPipelineSolver(srj);
   let steps = 0;
   try {
     while (!solver.solved && !solver.failed) {
       solver.step();
-      if (++steps % 200 === 0) onProgress?.(solver.progress ?? 0);
+      if (++steps > 2_000_000 || performance.now() - t0 > 60_000) return failed("The autorouter reached the time or step limit. Route fewer connections at once.");
+      if (steps % 200 === 0) onProgress?.(solver.progress ?? 0);
     }
   } catch (e) {
-    return { cj, connections: srj.connections.length, traces: 0, vias: 0, ms: Math.round(performance.now() - t0), solved: false, error: (e as Error).message };
+    return failed((e as Error).message);
   }
-  if (!solver.solved) return { cj, connections: srj.connections.length, traces: 0, vias: 0, ms: Math.round(performance.now() - t0), solved: false, error: solver.error ?? "The autorouter did not finish." };
-  const added = fromSimplifiedTraces(solver.getOutputSimplifiedPcbTraces() as El[], srj, settings);
+  if (!solver.solved) return failed(solver.error ?? "The autorouter did not finish.");
+  const added = fromSimplifiedTraces(solver.getOutputSimplifiedPcbTraces() as El[], srj, settings, cj);
   return {
     cj: [...cj, ...added] as CircuitJson,
     connections: srj.connections.length,

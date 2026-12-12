@@ -1,6 +1,5 @@
 import { extname } from "node:path";
 
-/** The media type of a design file, by the file extension, for uploads. */
 const MEDIA_TYPES: Record<string, string> = {
   ".stl": "model/stl",
   ".3mf": "model/3mf",

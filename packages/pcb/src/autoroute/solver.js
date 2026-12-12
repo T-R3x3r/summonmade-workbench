@@ -1,7 +1,3 @@
-/**
- * The tscircuit capacity autorouter, re-exported from a JavaScript file with the small type in
- * solver.d.ts. The package types pull in TypeScript sources of @tscircuit/fanout-solver that do
- * not compile with the settings of this project, so the type checker does not read them; bundlers
- * still load the package normally.
- */
+// The types of the package pull in TypeScript sources of @tscircuit/fanout-solver that do not compile
+// with the settings of this project, so solver.d.ts declares the part that this package uses.
 export { AutoroutingPipelineSolver } from "@tscircuit/capacity-autorouter";

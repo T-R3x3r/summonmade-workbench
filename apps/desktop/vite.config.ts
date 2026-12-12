@@ -7,12 +7,8 @@ import { neutralNamesVite } from "../../scripts/neutral-names.mjs";
 /** The board compiler packages are written for zod 3; the zod3 package is zod 3 under another name. */
 const zod3 = dirname(createRequire(import.meta.url).resolve("zod3/package.json"));
 
-/**
- * The web part of the desktop app. Tauri loads the dev server on port 1420 (npm run tauri dev) or
- * the files in dist/ (npm run tauri build). The neutral-names plugin removes the names of factories and
- * part suppliers that some board libraries hold, in the app and in the workers, and stops the build
- * when an output file still holds one.
- */
+// Some board libraries hold the names of factories and part suppliers: the neutral-names plugin removes
+// them, also in the workers, and stops the build when an output file still holds one.
 export default defineConfig({
   plugins: [react(), neutralNamesVite()],
   clearScreen: false,

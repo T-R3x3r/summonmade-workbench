@@ -30,7 +30,7 @@
 
 ## Sign-in of the CLI
 
-`summonmade login` uses OAuth 2.1 with PKCE and a loopback address (RFC 8252). The client ID is the address of a client metadata document, `https://summonmade.com/cli/oauth-client.json`, so no registration is necessary. The CLI listens on `127.0.0.1` on a random port, opens the browser, and exchanges the code for an access token and a refresh token. The tokens are kept in `~/.summonmade/config.json` with file mode 600.
+`summonmade login` uses OAuth 2.1 with PKCE and a loopback address (RFC 8252). The client ID is the address of a client metadata document, `https://summonmade.com/cli/oauth-client.json`, so no registration is necessary. The CLI listens on `127.0.0.1` on a random port, opens the browser (or prints the link with `--no-open`), and exchanges the code for an access token and a refresh token. The tokens are kept in `~/.summonmade/config.json` with file mode 600, and the saved sign-in goes only to the server that it was saved for.
 
 An API key (`--api-key`, `SUMMONMADE_API_KEY`) replaces the browser sign-in for scripts and CI.
 
@@ -39,4 +39,4 @@ An API key (`--api-key`, `SUMMONMADE_API_KEY`) replaces the browser sign-in for 
 - The packages export TypeScript source; there is no build step between them.
 - `packages/cli/build.mjs` bundles the CLI with esbuild into `dist/summonmade.mjs` with all dependencies, so the package installs without dependencies.
 - Vite bundles the desktop front end; `tauri build` makes the installers.
-- `scripts/test.mjs` bundles each `*.test.ts` file with esbuild and runs the files with the test runner of Node.js.
+- `npm test` builds the CLI. The Node.js test runner starts the bundle and the MCP server in temporary folders. A server on `127.0.0.1` answers API and sign-in requests.

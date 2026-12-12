@@ -2,13 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { UsageError } from "./args";
 import type { JsonSchema, Operation } from "./spec";
 
-/**
- * Turns command-line values into the path, query and JSON body of an API operation, by the schemas of
- * the OpenAPI document. A body field `shipCountry` is the flag --ship-country; numbers, booleans,
- * arrays and objects are read by their schema type. A value "@file" reads the file, and "-" reads
- * standard input. --data gives the full JSON body; flags change single fields of it.
- */
-
 export const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 export function readValue(value: string): string {
@@ -30,8 +23,7 @@ const types = (schema: JsonSchema): string[] => {
   return [];
 };
 
-/** A value of a flag, as the schema wants it. */
-export function coerce(name: string, raw: string, schema: JsonSchema): unknown {
+function coerce(name: string, raw: string, schema: JsonSchema): unknown {
   const kinds = types(schema);
   const text = readValue(raw);
   if (kinds.includes("string") && !kinds.some((k) => k === "object" || k === "array")) return text;
@@ -57,16 +49,12 @@ export function coerce(name: string, raw: string, schema: JsonSchema): unknown {
   return text;
 }
 
-export interface Input {
+interface Input {
   path: Record<string, string>;
   query: Record<string, unknown>;
-  json?: Record<string, unknown> | unknown;
+  json?: unknown;
 }
 
-/**
- * The input of an operation from positional values (in the order of `names`: path parameters first,
- * then body or query fields) and flags.
- */
 export function buildInput(op: Operation, names: string[], values: string[], flags: Map<string, string[] | boolean>): Input {
   const input: Input = { path: {}, query: {} };
   const bodySchema = op.body?.kind === "json" ? op.body.schema : undefined;
@@ -109,7 +97,6 @@ export function buildInput(op: Operation, names: string[], values: string[], fla
   return input;
 }
 
-/** Help lines for the flags of an operation: query parameters and body fields with their types. */
 export function flagHelp(op: Operation, positional: string[]): [string, string][] {
   const lines: [string, string][] = [];
   const typeText = (schema: JsonSchema) => {
