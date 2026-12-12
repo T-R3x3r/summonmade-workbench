@@ -184,6 +184,54 @@ summonmade catalog part <number>
 
 API: `getCatalogPart`.
 
+### summonmade components search
+
+Search electronic parts by value, package, type or manufacturer part number. No sign-in needed.
+
+```sh
+summonmade components search <query>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--package <string>` |  |
+| `--in-stock <true\|false>` |  |
+| `--standard <true\|false>` | Limit results to the standard library. |
+| `--page <number>` | Page of ten results. Start at 1. |
+
+API: `searchElectronicParts`.
+
+### summonmade components part
+
+Look up stock and USD prices by manufacturer part number. No sign-in needed.
+
+```sh
+summonmade components part <mpn>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--manufacturer <string>` |  |
+| `--package <string>` |  |
+
+API: `getElectronicPart`.
+
+### summonmade components bom
+
+Check stock and estimate parts and setup fees in USD for basic PCB assembly.
+
+```sh
+summonmade components bom
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--boards <number>` | Required. |
+| `--lines <json>` | Required. |
+| `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
+
+API: `checkBom`.
+
 ### summonmade orders list
 
 List the orders in your account, the most recently changed first.

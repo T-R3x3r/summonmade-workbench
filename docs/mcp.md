@@ -48,6 +48,9 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | `post_message` | Write a message on an order: a question, or the answer to a question from Summonmade. |
 | `get_instructions` | Read the assembly guide of an order. |
 | `set_instructions` | Write the assembly guide of an order, in Markdown. An empty guide removes it. |
+| `search_electronic_parts` | Search electronic parts by value, package, type or manufacturer part number. No sign-in needed. |
+| `get_electronic_part` | Look up stock and USD prices by manufacturer part number. No sign-in needed. |
+| `check_bom` | Check stock and estimate parts and setup fees in USD for basic PCB assembly. |
 | `list_designs` | List the designs in your account, the most recently changed first. |
 | `create_design` | Start a design: one product, such as a mug or a lamp. Then add the parts. |
 | `get_design` | Read a design: its parts with their scripts and meshes, the checks, the assembly guide, the activity and the orders. |

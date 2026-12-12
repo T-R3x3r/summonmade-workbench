@@ -31,6 +31,7 @@ export interface Operation {
   params: Param[];
   body?: { kind: "json"; schema: JsonSchema } | { kind: "binary" };
   binaryResponse: boolean;
+  public: boolean;
 }
 
 interface RawOperation {
@@ -40,6 +41,7 @@ interface RawOperation {
   parameters?: { name: string; in: string; required?: boolean; description?: string; schema: JsonSchema }[];
   requestBody?: { content: Record<string, { schema: JsonSchema }> };
   responses: Record<string, { content?: Record<string, unknown> }>;
+  security?: unknown[];
 }
 
 const schemas = (document as unknown as { components: { schemas: Record<string, JsonSchema> } }).components.schemas;
@@ -75,6 +77,7 @@ function toOperation(method: string, path: string, raw: RawOperation): Operation
       .map((p) => ({ name: p.name, in: p.in as Param["in"], required: Boolean(p.required), description: p.description, schema: deref(p.schema) })),
     body,
     binaryResponse: Boolean(success?.content && !Object.keys(success.content).some((type) => type.includes("json"))),
+    public: Array.isArray(raw.security) && raw.security.length === 0,
   };
 }
 

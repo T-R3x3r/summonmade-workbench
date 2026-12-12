@@ -9,8 +9,6 @@ import { checkBoard, checkPaths, designFiles, exportBoard, kicadCheck, readDesig
 import { operations, type JsonSchema, type Operation } from "./spec";
 import { version as VERSION } from "../package.json";
 
-const WITHOUT_SIGN_IN = new Set(["agentSignUp", "getCatalog", "getCatalogOptions"]);
-
 interface ServeOptions {
   url?: string;
   apiKey?: string;
@@ -257,7 +255,7 @@ function createServer(options: ServeOptions) {
       },
       (async (input: Record<string, unknown>) => {
         const c = clientFor();
-        if (!WITHOUT_SIGN_IN.has(op.id) && c.signIn().kind === "none")
+        if (!op.public && c.signIn().kind === "none")
           return failure("Not signed in to Summonmade. Run `summonmade login` in a terminal, or set SUMMONMADE_API_KEY, then try again.");
         try {
           return await callTool(c, op, input ?? {});

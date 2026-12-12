@@ -16,6 +16,7 @@ async function connect(t) {
     "POST /api/v1/webhooks": (_, res) => sendJson(res, { secret, webhook: { id: "hook" } }),
     "PUT /api/v1/orders/SM-ABCDEFGH/files/box.stl": (_, res) => sendJson(res, { id: "SM-ABCDEFGH", files: [] }),
     "GET /api/v1/designs/DS-ABCDEFGH/picture": (_, res) => res.writeHead(200, { "Content-Type": "image/png" }).end(Buffer.from("89504e470d0a1a0a00", "hex")),
+    "GET /api/v1/catalog/components": (req, res) => sendJson(res, { cached: false, ageSeconds: 0, parts: [{ manufacturer: "Espressif Systems", mpn: req.query.get("q"), package: "QFN-32-EP(5x5)", description: "", stock: 4987, assemblyClass: "special", setupUsd: 3, prices: [{ from: 1, through: null, unitUsd: 1.78 }] }] }),
   });
   const client = new Client({ name: "test agent", version: "1.0.0" });
   t.after(() => client.close());
@@ -52,6 +53,16 @@ test("Every API operation has a CLI command and an MCP tool with an object schem
     assert.equal(byName.get(name).annotations.readOnlyHint, true, name);
   for (const name of ["kicad_rules", "export_board_file", "get_design_picture", "download_file"])
     assert.equal(byName.get(name).annotations.readOnlyHint, false, name);
+});
+
+test("MCP calls public tools without sign-in and asks for sign-in before the others", async (t) => {
+  const { api, call } = await connect(t);
+  const found = await call("search_electronic_parts", { q: "ESP32-C3" });
+  assert.match(JSON.stringify(found.content), /ESP32-C3/);
+  assert.equal(api.received.at(-1).headers.authorization, undefined);
+  const refused = await call("list_orders", {}, true);
+  assert.match(JSON.stringify(refused.content), /Not signed in/);
+  assert.equal(api.received.length, 1);
 });
 
 test("MCP checks files, validates the path list and filters profile rules", async (t) => {
