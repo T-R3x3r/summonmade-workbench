@@ -8,7 +8,7 @@ These tools work on files on your computer and need no account.
 
 | Tool | What it does |
 | --- | --- |
-| `list_design_files` | Lists the design files in a folder and its subfolders: meshes (STL, 3MF), STEP, DXF, Gerber zips, BOM and placement CSV, PDF, KiCad and board files. |
+| `list_design_files` | Lists the design files in a folder and its subfolders: meshes (STL, 3MF), STEP, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files. |
 | `check_files` | Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder. |
 | `profile_rules` | Shows the manufacturing rules of the standard factory profile, such as the minimum track width of a board or the largest 3D print. Words filter the rules by id or title. |
 | `check_board_file` | Checks a circuit board file (KiCad .kicad_pcb, .board.json or Circuit JSON) against the standard factory profile: clearances, track widths, drills, copper to the edge, silkscreen and more. |

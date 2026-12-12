@@ -6,8 +6,8 @@ import { type Args, bool, flag, flags, UsageError } from "./args";
 import { browserLogin, openBrowser, revokeTokens } from "./auth";
 import { Client } from "./client";
 import { apiUrl, configPath, keyHint, readConfig, removeSignIn, saveSignIn } from "./config";
+import { checkBoard, checkPaths, type DesignFile, designFiles, exportBoard, kicadCheck, kicadProject, profileInfo, profileRules, readDesignFile, ruleValue, ruleWhen, writeKicadRules } from "./local";
 import { mediaType } from "./media";
-import { checkBoard, checkPaths, type DesignFile, designFiles, exportBoard, kicadCheck, kicadProject, readDesignFile, profileInfo, profileRules, ruleValue, ruleWhen, writeKicadRules } from "./local";
 import { bold, dim, fields, green, money, red, status, table, yellow } from "./output";
 import { operation, operations } from "./spec";
 import * as views from "./views";
@@ -430,7 +430,7 @@ add({
 add({
   words: ["check"],
   group: "Local",
-  summary: "Check design files against the standard factory profile: STL, 3MF, STEP, DXF, Gerber zip, BOM and placement CSV, PDF. A folder checks every design file in the folder.",
+  summary: "Check design files against the standard factory profile: STL, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
   usage: "<file|folder...>",
   async run(ctx) {
     if (!ctx.values.length) throw new UsageError("Name files or folders: summonmade check case.stl board.zip.");
@@ -442,6 +442,14 @@ add({
               [
                 `${r.check.ok ? green("ok   ") : red("fails")} ${bold(r.path)}  ${dim(r.check.format)}`,
                 `      ${r.check.summary}`,
+                ...(r.check.assembly ?? []).map(p => {
+                  const fields = [`Row ${p.row}`, p.designator, p.skipped ? "do not place" : "", p.manufacturer, p.mpn, p.value, p.footprint, p.side];
+                  if (p.xMm !== undefined) fields.push(`X ${p.xMm} mm`);
+                  if (p.yMm !== undefined) fields.push(`Y ${p.yMm} mm`);
+                  if (p.rotation !== undefined) fields.push(`${p.rotation}°`);
+                  if (p.polarity) fields.push(p.polarity);
+                  return "      " + fields.filter(Boolean).join("  ");
+                }),
                 ...r.check.problems.map((p) => `      ${red(p)}`),
                 ...r.check.warnings.map((w) => `      ${yellow(w)}`),
               ].join("\n"),

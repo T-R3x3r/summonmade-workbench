@@ -3,9 +3,10 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checkFile } from "@summonmade/workbench-core/checks";
+import { reviewAssembly } from "@summonmade/workbench-core/checks/csv";
 import { finishOfKicad, KICAD_RULES_MARK, kicadRules } from "@summonmade/workbench-core/checks/kicad-rules";
 import type { FileCheck } from "@summonmade/workbench-core/checks/types";
-import { PROCESSES, profile, context as profileContext, profileLabel, type ProcessId, type Rule } from "@summonmade/workbench-core/profile";
+import { PROCESSES, type ProcessId, profile, context as profileContext, profileLabel, type Rule } from "@summonmade/workbench-core/profile";
 import { UsageError } from "./args";
 
 const SKIP_FOLDERS = new Set(["node_modules", ".git", "dist", "build", ".cache", "target"]);
@@ -25,7 +26,7 @@ function kindOf(name: string): DesignFile["kind"] | undefined {
   if (ext === ".step" || ext === ".stp") return "step";
   if (ext === ".dxf") return "dxf";
   if (ext === ".zip") return "gerber";
-  if (ext === ".csv") return "bom";
+  if ([".csv", ".tsv", ".xls", ".xlsx"].includes(ext)) return "bom";
   if (ext === ".pdf") return "pdf";
   if (ext === ".kicad_pcb") return "kicad-board";
   if (ext === ".kicad_sch") return "kicad-schematic";
@@ -82,6 +83,7 @@ export async function checkPaths(paths: string[]): Promise<{ path: string; check
   }
   const out: { path: string; check: FileCheck }[] = [];
   for (const file of files) out.push({ path: file.split(sep).join("/"), check: await checkFile(basename(file), readDesignFile(file)) });
+  reviewAssembly(out.map(f => f.check));
   return out;
 }
 

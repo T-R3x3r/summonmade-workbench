@@ -1,5 +1,21 @@
 import type { RuleFinding } from "./profile";
 
+export interface AssemblyRow {
+  row: number;
+  designator: string;
+  skipped: boolean;
+  value?: string;
+  footprint?: string;
+  manufacturer?: string;
+  mpn?: string;
+  matched?: boolean;
+  side?: "top" | "bottom";
+  xMm?: number;
+  yMm?: number;
+  rotation?: number;
+  polarity?: string;
+}
+
 /** The summonmade.com API sends this shape as `FileCheck` in the files of an order. */
 export interface FileCheck {
   /** False blocks an order. */
@@ -23,6 +39,7 @@ export interface FileCheck {
   drill?: boolean;
   columns?: string[];
   rows?: number;
+  assembly?: AssemblyRow[];
   /** Per board. */
   components?: number;
   /** Per board, when every BOM line has a unit price. */

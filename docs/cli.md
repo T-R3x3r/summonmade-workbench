@@ -260,7 +260,7 @@ summonmade orders create
 | `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
-| `--quantity <number>` | The number of pieces of each part. |
+| `--quantity <number>` | The number of pieces. For bare board panels, count panels. For assembly, count individual boards. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
 | `--stencil <json>` | For an order of one stencil: how the stencil is made. |
 | `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
@@ -295,7 +295,7 @@ summonmade orders update <order>
 | `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
-| `--quantity <number>` | The number of pieces of each part. |
+| `--quantity <number>` | The number of pieces. For bare board panels, count panels. For assembly, count individual boards. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
 | `--stencil <json>` | For an order of one stencil: how the stencil is made. |
 | `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
@@ -781,7 +781,7 @@ API: `deleteWebhook`.
 
 ### summonmade check
 
-Check design files against the standard factory profile: STL, 3MF, STEP, DXF, Gerber zip, BOM and placement CSV, PDF. A folder checks every design file in the folder.
+Check design files against the standard factory profile: STL, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
 
 ```sh
 summonmade check <file|folder...>

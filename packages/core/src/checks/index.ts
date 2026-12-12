@@ -1,4 +1,3 @@
-import type { FileCheck } from "./types";
 import { checkCsv } from "./csv";
 import { checkDxf } from "./dxf";
 import { checkGerberZip } from "./gerber";
@@ -6,6 +5,7 @@ import { checkPdf } from "./pdf";
 import { checkStep } from "./step";
 import { checkStl } from "./stl";
 import { check3mf } from "./threemf";
+import type { FileCheck } from "./types";
 
 export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCheck> {
   const extension = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
@@ -19,8 +19,11 @@ export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCh
         return await check3mf(bytes);
       case "zip":
         return await checkGerberZip(bytes);
+      case "xls":
+      case "xlsx":
+      case "tsv":
       case "csv":
-        return checkCsv(name, bytes);
+        return await checkCsv(name, bytes);
       case "step":
       case "stp":
         return checkStep(bytes);
@@ -45,7 +48,7 @@ export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCh
 function kindOf(extension: string): FileCheck["kind"] {
   if (extension === "stl" || extension === "3mf") return "mesh";
   if (extension === "zip") return "gerber";
-  if (extension === "csv") return "bom";
+  if (["csv", "tsv", "xls", "xlsx"].includes(extension)) return "bom";
   if (extension === "step" || extension === "stp") return "step";
   if (extension === "dxf") return "dxf";
   return "pdf";

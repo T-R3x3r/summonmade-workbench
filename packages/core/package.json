@@ -16,6 +16,7 @@
     "./profiles/*": "./profiles/*"
   },
   "files": ["src", "profiles"],
+  "dependencies": { "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz" },
   "peerDependencies": { "react": "^19.2.0" },
   "peerDependenciesMeta": { "react": { "optional": true } }
 }

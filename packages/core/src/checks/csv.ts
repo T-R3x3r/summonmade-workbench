@@ -1,4 +1,5 @@
-import type { FileCheck } from "./types";
+import type { AssemblyRow, FileCheck } from "./types";
+import { zipEntries } from "./zip";
 
 const maxCsvRows = 100_000;
 
@@ -8,10 +9,10 @@ const maxCsvFields = 1_000_000;
 /** A file with 100,000 parts is less than 16 MB. */
 const maxCsvBytes = 16 * 1024 * 1024;
 
-export class CsvError extends Error {}
+class CsvError extends Error {}
 
 /** A field is cut out of the text in pieces at its quotes, never built one character at a time. */
-export function parseCsv(text: string, delimiter: string): string[][] {
+function parseCsv(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let fields = 0;
@@ -28,17 +29,19 @@ export function parseCsv(text: string, delimiter: string): string[][] {
   };
   const endField = () => {
     if (++fields > maxCsvFields)
-      throw new CsvError(`The file has more than ${maxCsvFields.toLocaleString("en")} fields. A BOM or placement file has one row for each part; upload only that table.`);
+      throw new CsvError(
+        `The file has more than ${maxCsvFields.toLocaleString("en")} fields. A BOM or placement file has one row for each part; upload only that table.`,
+      );
     row.push((pieces.length === 1 ? pieces[0] : pieces.join("")).trim());
     pieces = [];
     blank = true;
   };
   const endRow = () => {
-    if (row.some((f) => f !== "")) {
-      if (rows.length >= maxCsvRows)
-        throw new CsvError(`The file has more than ${maxCsvRows.toLocaleString("en")} rows. A BOM or placement file has one row for each part; upload only that table.`);
-      rows.push(row);
-    }
+    if (rows.length >= maxCsvRows)
+      throw new CsvError(
+        `The file has more than ${maxCsvRows.toLocaleString("en")} rows. A BOM or placement file has one row for each part; upload only that table.`,
+      );
+    rows.push(row);
     row = [];
   };
   for (let i = 0; i < text.length; i++) {
@@ -72,126 +75,184 @@ export function parseCsv(text: string, delimiter: string): string[][] {
       run = i + 1;
     }
   }
+  if (quoted) throw new CsvError("A quoted field has no closing quote. Close the field and export again.");
   flush(text.length);
-  endField();
-  endRow();
+  if (row.length || pieces.length) {
+    endField();
+    endRow();
+  }
   return rows;
 }
 
 const normalize = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const aliases = {
-  designator: ["designator", "designators", "ref", "refs", "reference", "references", "refdes", "partreference"],
-  x: ["midx", "posx", "centerx", "centrex", "x", "refx", "locationx", "xmm", "positionx"],
-  y: ["midy", "posy", "centery", "centrey", "y", "refy", "locationy", "ymm", "positiony"],
-  rotation: ["rotation", "rot", "angle", "orientation"],
-  layer: ["layer", "side", "tb", "mountside"],
-  value: ["comment", "value", "val", "description", "partvalue"],
-  footprint: ["footprint", "package", "pattern", "case", "packagename"],
-  partNumber: ["mpn", "manufacturerpartnumber", "partnumber", "mfrpartnumber", "supplierpart", "supplierpartnumber", "catalogpart", "catalogpartnumber"],
+  designator: [
+    "designator",
+    "designators",
+    "ref",
+    "refs",
+    "reference",
+    "references",
+    "refdes",
+    "partreference",
+    "referencedesignator",
+    "refdesig",
+    "componentdesignator",
+    "parts",
+    "part",
+    "name",
+  ],
+  x: ["midx", "posx", "centerx", "centrex", "x", "locationx", "positionx", "xposition", "refx"],
+  y: ["midy", "posy", "centery", "centrey", "y", "locationy", "positiony", "yposition", "refy"],
+  rotation: ["rotation", "rot", "angle", "orientation", "rotationdeg", "rotationdegrees"],
+  layer: ["layer", "side", "tb", "mountside", "boardside", "mirrored", "mirror"],
+  value: ["value", "comment", "val", "partvalue", "name", "description"],
+  footprint: ["footprint", "package", "pattern", "case", "packagename", "device"],
+  partNumber: [
+    "mpn",
+    "manufacturerpartnumber",
+    "manufacturerpart",
+    "manufacturerpartno",
+    "mfrpartnumber",
+    "mfrpart",
+    "mfrpartno",
+    "manfpart",
+    "manfpartnumber",
+    "manufacturerno",
+    "partnumber",
+    "partno",
+  ],
+  manufacturer: ["librarymanufacturer", "manufacturer", "mfr", "manuf", "manufacturername", "brand"],
+  dnp: ["dnp", "dni", "donotplace", "donotpopulate", "nofit", "notfitted", "donotassemble", "notplaced", "excludedfrombom", "excludefrombom"],
+  fit: ["populated", "populate", "fitted", "mount", "assemble", "place", "mounted"],
+  polarity: ["polarity", "pin1", "pin1orientation"],
+  units: ["units", "unit"],
   ratedVoltage: ["ratedvoltage", "voltagerating", "voltage"],
-  quantity: ["qty", "quantity", "count"],
+  quantity: ["qty", "quantity", "count", "qtyperboard"],
   price: ["unitprice", "price", "unitpriceusd", "priceusd", "unitcost", "cost", "unitpricedollars"],
 } as const;
 type Column = keyof typeof aliases;
-
-/** A part number column with a catalog name in front, such as "Mfr Part #" or "<Catalog> Part Number". */
-const namedPartColumn = /^[a-z0-9]+(part|partnumber|partno)$/;
+type Columns = Partial<Record<Column, number>>;
 
 function columnsOf(header: string[]) {
-  const found: Partial<Record<Column, number>> = {};
-  // A long field is no column name and is not normalized.
+  const columns: Columns = {};
+  const ambiguous: string[] = [];
   const normalized = header.map((h) => (h.length <= 256 ? normalize(h) : ""));
   for (const [column, names] of Object.entries(aliases) as [Column, readonly string[]][]) {
-    // A known name wins over a part number column with a catalog name in front.
-    let index = normalized.findIndex((h) => h !== "" && (names as readonly string[]).includes(h));
-    if (index < 0 && column === "partNumber") index = normalized.findIndex((h) => namedPartColumn.test(h));
-    if (index >= 0) found[column] = index;
+    const titles = column === "x" || column === "y" ? normalized.map((h) => h.replace(/(mm|mils?|in|inch)$/, "")) : normalized;
+    for (const name of names) {
+      const index = titles.indexOf(name);
+      if (index < 0 || (column === "value" && index === columns.designator)) continue;
+      const multiple = ["rotation", "layer", "partNumber"].includes(column) && titles.some((title, i) => i !== index && names.includes(title));
+      if (multiple || titles.lastIndexOf(name) !== index) ambiguous.push(header[index]);
+      columns[column] = index;
+      break;
+    }
   }
-  return found;
+  return { columns, ambiguous };
 }
-
-type Columns = Partial<Record<Column, number>>;
 
 const cellOf = (columns: Columns, row: string[], column: Column) => (columns[column] === undefined ? "" : (row[columns[column]!] ?? ""));
 
-interface CsvTable {
-  rows: string[][];
-  /** The first row with a designator column and one more known column, in the first 15 rows. */
-  header?: string[];
-  columns: Columns;
-  data: string[][];
-}
-
-/** The delimiter is the one that the first lines use most. */
-function readTable(bytes: Uint8Array): CsvTable {
-  if (bytes.length > maxCsvBytes)
-    throw new CsvError(`The file is larger than ${maxCsvBytes / 1024 / 1024} MB. A BOM or placement file has one row for each part; upload only that table.`);
-  const text = new TextDecoder().decode(bytes).replace(/^﻿/, "");
-  const firstLines = text.slice(0, 64 * 1024).split(/\r?\n/, 12).join("\n");
-  const uses = (delimiter: string) => {
-    let found = 0;
-    for (let at = firstLines.indexOf(delimiter); at >= 0; at = firstLines.indexOf(delimiter, at + 1)) found++;
-    return found;
-  };
-  const delimiter = [",", ";", "\t"].sort((a, b) => uses(b) - uses(a))[0];
-  const rows = parseCsv(text, delimiter);
-  // Some exports start with lines about the project.
-  for (let i = 0; i < Math.min(rows.length, 15); i++) {
-    const columns = columnsOf(rows[i]);
-    if (Object.keys(columns).length >= 2 && columns.designator !== undefined)
-      return { rows, header: rows[i], columns, data: rows.slice(i + 1).filter((r) => r.length > 1 || r[0] !== "") };
+async function spreadsheet(bytes: Uint8Array) {
+  try {
+    if (bytes[0] === 0x50 && zipEntries(bytes).reduce((sum, entry) => sum + entry.size, 0) > maxCsvBytes)
+      throw new CsvError("The workbook expands to more than 16 MB. Export the assembly table as CSV.");
+    const { read, utils } = await import("xlsx");
+    const book = read(bytes, { type: "array", sheets: 0, cellHTML: false, cellFormula: false, sheetRows: maxCsvRows + 1 });
+    const sheet = book.Sheets[book.SheetNames[0]];
+    const range = utils.decode_range(sheet["!fullref"] ?? sheet["!ref"] ?? "A1");
+    if (range.e.r >= maxCsvRows || (range.e.r + 1) * (range.e.c + 1) > maxCsvFields)
+      throw new CsvError("The sheet is too large. Export only the assembly table.");
+    range.s = { r: 0, c: 0 };
+    return utils.sheet_to_json<unknown[]>(sheet, { range, header: 1, raw: true, defval: "", blankrows: true }).map((row) => row.map((v) => String(v).trim()));
+  } catch (error) {
+    if (error instanceof CsvError) throw error;
+    throw new CsvError("The workbook could not be read. Export the first sheet as CSV.");
   }
-  return { rows, columns: {}, data: [] };
 }
 
-interface BomLine {
-  designators: string[];
-  value: string;
-  footprint: string;
-  partNumber: string;
-  ratedVoltage: string;
-  /** By the title of the column. */
-  cells: Record<string, string>;
+async function readTable(bytes: Uint8Array) {
+  if (bytes.length > maxCsvBytes) throw new CsvError("The file is larger than 16 MB. Export only the assembly table.");
+  const binary = (bytes[0] === 0xd0 && bytes[1] === 0xcf) || (bytes[0] === 0x50 && bytes[1] === 0x4b);
+  const text = binary ? "" : new TextDecoder(bytes[0] === 255 ? "utf-16le" : "utf-8").decode(bytes).replace(/^\uFEFF/, "");
+  const firstLines = text.slice(0, 65536).split(/\r?\n/, 15);
+  const delimiters = [",", ";", "\t"];
+  const delimiter =
+    delimiters.find((d) =>
+      firstLines.some((line) => {
+        if (!line.includes(d)) return false;
+        const { columns } = columnsOf(line.split(d));
+        return columns.designator !== undefined && Object.keys(columns).length >= 2;
+      }),
+    ) ?? delimiters.sort((a, b) => text.slice(0, 65536).split(b).length - text.slice(0, 65536).split(a).length)[0];
+  const rows = binary ? await spreadsheet(bytes) : parseCsv(text, delimiter);
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const header = rows[i];
+    const { columns, ambiguous } = columnsOf(header);
+    if (columns.designator === undefined || Object.keys(columns).length < 2) continue;
+    if (ambiguous.length)
+      throw new CsvError("Row " + (i + 1) + " has more than one column for " + ambiguous.join(", ") + ". Keep one column for each field.");
+    if (header.length * (rows.length - i) > maxCsvFields) throw new CsvError("The table is too large. Export only the assembly columns.");
+    const data = rows
+      .slice(i + 1)
+      .map((cells, index) => ({ cells, row: i + index + 2 }))
+      .filter(({ cells }) => cells.some(Boolean));
+    return { header, columns, data };
+  }
+  throw new CsvError("The file has no Designator column with part or position data. Export the table with column names.");
 }
 
-const tooManyComponents = `The BOM names more than ${maxCsvRows.toLocaleString("en")} components. A BOM has one designator for each part on one board.`;
+type Table = Awaited<ReturnType<typeof readTable>>;
 
-/** None when the file has no header row. */
-export function readBom(bytes: Uint8Array): BomLine[] {
-  const { header, columns, data } = readTable(bytes);
-  if (!header) return [];
-  let designators = 0;
-  return data.map((row) => {
-    designators += designatorCount(cellOf(columns, row, "designator"));
-    if (designators > maxCsvRows) throw new CsvError(tooManyComponents);
-    return {
-      designators: designatorsOf(cellOf(columns, row, "designator")),
-      value: cellOf(columns, row, "value"),
-      footprint: cellOf(columns, row, "footprint"),
-      partNumber: cellOf(columns, row, "partNumber"),
-      ratedVoltage: cellOf(columns, row, "ratedVoltage"),
-      cells: Object.fromEntries(header.map((title, i) => [title, row[i] ?? ""])),
-    };
-  });
+const noFit = /^(dnp|dni|dnf|dnl|n\/?f|no fit|not fitted|do not (place|populate|assemble))$/i;
+function skipped(cell: (column: Column) => string) {
+  return (
+    /^(1|true|yes|y|x)$/i.test(cell("dnp")) ||
+    /^(0|false|no|n)$/i.test(cell("fit")) ||
+    (["dnp", "fit", "value", "partNumber", "footprint"] as const).some((key) => noFit.test(cell(key)))
+  );
 }
 
-/** "12.5", "12.5mm" or "500mil" in millimetres; NaN when it is not a number. */
-function millimetres(value: string) {
-  const match = /^\s*([+-]?\d+(?:[.,]\d+)?)\s*(mm|mil|in)?\s*$/i.exec(value);
-  if (!match) return NaN;
-  const n = Number(match[1].replace(",", "."));
-  const unit = (match[2] ?? "mm").toLowerCase();
-  return unit === "mil" ? n * 0.0254 : unit === "in" ? n * 25.4 : n;
+function* lines({ header, columns, data }: Table) {
+  for (const { cells, row } of data) {
+    const cell = (column: Column) => cellOf(columns, cells, column);
+    yield { row, cells, cell, skip: skipped(cell), header };
+  }
 }
 
+export async function readBom(bytes: Uint8Array) {
+  const parts = [];
+  let count = 0;
+  for (const { row, cells, cell, skip, header } of lines(await readTable(bytes))) {
+    if (skip) continue;
+    count += designatorCount(cell("designator"));
+    if (count > maxCsvRows) throw new CsvError(tooManyComponents);
+    parts.push({
+      row,
+      designators: designatorsOf(cell("designator")),
+      value: cell("value"),
+      footprint: cell("footprint"),
+      partNumber: cell("partNumber"),
+      manufacturer: cell("manufacturer"),
+      ratedVoltage: cell("ratedVoltage"),
+      cells: Object.fromEntries(header.map((title, i) => [title, cells[i] ?? ""])),
+    });
+  }
+  return parts;
+}
+
+const tooManyComponents = "The BOM names more than 100,000 components. Export one board at a time.";
 /** The pieces of a BOM cell such as "R1, R2, R5-R7". */
-function* designatorPieces(cell: string): Generator<{ name: string } | { prefix: string; first: number; last: number }> {
+function* designatorPieces(cell: string): Generator<{ name: string } | { prefix: string; first: number; last: number; width: number }> {
   for (const part of cell.matchAll(/[^\s,;]+/g)) {
     const range = /^([A-Za-z_]+)(\d+)-\1?(\d+)$/.exec(part[0]);
     const first = Number(range?.[2]);
     const last = Number(range?.[3]);
-    yield range && last >= first && last - first < 1000 ? { prefix: range[1], first, last } : { name: part[0] };
+    yield range && Number.isSafeInteger(last) && last >= first && last - first < 1000
+      ? { prefix: range[1], first, last, width: range[2].startsWith("0") ? range[2].length : 0 }
+      : { name: part[0] };
   }
 }
 
@@ -206,105 +267,174 @@ function designatorsOf(cell: string): string[] {
   const found: string[] = [];
   for (const piece of designatorPieces(cell)) {
     if ("name" in piece) found.push(piece.name);
-    else for (let n = piece.first; n <= piece.last; n++) found.push(`${piece.prefix}${n}`);
+    else for (let n = piece.first; n <= piece.last; n++) found.push(`${piece.prefix}${String(n).padStart(piece.width, "0")}`);
   }
   return found;
 }
 
-export function checkCsv(name: string, bytes: Uint8Array): FileCheck {
-  const lower = name.toLowerCase();
-  const hint = /bom|bill/.test(lower) ? "bom" : /cpl|pos|place|centroid|pick|xy/.test(lower) ? "placement" : null;
-  const refuse = (problem: string): FileCheck => ({
-    ok: false,
-    kind: hint ?? "bom",
-    format: "CSV",
-    summary: "The file could not be read as a BOM or placement file.",
-    problems: [problem],
-    warnings: [],
-  });
-  let table: CsvTable;
+const unitOf = (s: string) => /(mm|mils?|inch|in)\s*[\])]?\s*$/i.exec(s)?.[1].toLowerCase().replace("inch", "in").replace("mils", "mil");
+const publicText = (s: string) => (s && !/\bC\d{3,}\b/i.test(s) ? s : undefined);
+
+export async function checkCsv(name: string, bytes: Uint8Array): Promise<FileCheck> {
+  const hint = /cpl|pos|place|centroid|pick|xy|coordinate/i.test(name) && !/bom/i.test(name);
+  const format = name.slice(name.lastIndexOf(".") + 1).toUpperCase();
+  let table: Table;
   try {
-    table = readTable(bytes);
+    table = await readTable(bytes);
   } catch (error) {
     if (!(error instanceof CsvError)) throw error;
-    return refuse(error.message);
-  }
-  const { rows, header, columns, data } = table;
-  const expected =
-    "A BOM has the columns Designator, Comment (or Value) and Footprint, and a part number when you have one. A placement file has Designator, Mid X, Mid Y, Layer and Rotation.";
-  if (!header)
     return {
       ok: false,
-      kind: hint ?? "bom",
-      format: "CSV",
-      summary: "The file has no header row with a Designator column.",
-      problems: [`Summonmade cannot find the columns. ${expected}`],
+      kind: hint ? "placement" : "bom",
+      format,
+      summary: "The assembly table could not be read.",
+      problems: [error.message],
       warnings: [],
-      rows: rows.length,
     };
-  const isPlacement = columns.x !== undefined && columns.y !== undefined;
+  }
+  const { header, columns, data } = table;
+  const placement = columns.x !== undefined || columns.y !== undefined || (columns.rotation !== undefined && (hint || columns.layer !== undefined));
   const problems: string[] = [];
   const warnings: string[] = [];
-  const cell = (row: string[], column: Column) => cellOf(columns, row, column);
-  if (!data.length) problems.push("The file has a header but no rows.");
-
-  if (isPlacement) {
-    if (hint === "bom") warnings.push("The file name says BOM, but the columns are those of a placement file.");
-    if (columns.rotation === undefined) problems.push("The placement file has no Rotation column.");
-    if (columns.layer === undefined) warnings.push("The placement file has no Layer column. Summonmade places every component on the top side.");
-    const bad = data.filter((r) => !Number.isFinite(millimetres(cell(r, "x"))) || !Number.isFinite(millimetres(cell(r, "y"))));
-    if (bad.length)
-      problems.push(`${bad.length} ${bad.length === 1 ? "row has" : "rows have"} no number in Mid X or Mid Y, for example ${cell(bad[0], "designator") || "row " + (data.indexOf(bad[0]) + 1)}.`);
-    const missing = data.filter((r) => !cell(r, "designator")).length;
-    if (missing) problems.push(`${missing} ${missing === 1 ? "row has" : "rows have"} no designator.`);
-    const bottom = data.filter((r) => /^(b|bot|bottom|back|b\.cu)$/i.test(cell(r, "layer"))).length;
-    return {
-      ok: problems.length === 0,
-      kind: "placement",
-      format: "Placement CSV",
-      summary: `Placement for ${data.length} ${data.length === 1 ? "component" : "components"}${bottom ? `, ${bottom} on the bottom side` : ""}.`,
-      problems,
-      warnings,
-      columns: header,
-      rows: data.length,
-      components: data.length,
-    };
-  }
-
-  if (hint === "placement")
-    problems.push(`The file name says placement, but the file has no X and Y columns. ${expected}`);
-  if (columns.value === undefined && columns.footprint === undefined && columns.partNumber === undefined)
-    problems.push(`The BOM has designators, but no value, footprint or part number. ${expected}`);
+  const assembly: AssemblyRow[] = [];
+  const seen = new Map<string, number>();
+  const units = new Set<string>();
   let components = 0;
+  let bottom = 0;
   let cost = 0;
   let priced = columns.price !== undefined;
-  let withoutNumber = 0;
-  let empty = 0;
-  for (const row of data) {
-    const refs = designatorCount(cell(row, "designator"));
-    const count = refs || Number(cell(row, "quantity")) || 0;
-    if (!refs) empty++;
-    components += count;
-    if (columns.partNumber !== undefined && !cell(row, "partNumber")) withoutNumber++;
-    const price = Number(cell(row, "price").replace(/[$\s]/g, "").replace(",", "."));
-    if (!cell(row, "price") || !Number.isFinite(price) || price < 0) priced = false;
-    else cost += price * count;
+  if (hint && !placement) problems.push("The placement file has no X or Y column. Export both positions in mm.");
+  if (!placement && columns.value === undefined && columns.footprint === undefined && columns.partNumber === undefined)
+    problems.push("The BOM has no part details. Add a value, footprint or manufacturer part number.");
+  if (!placement && columns.partNumber === undefined)
+    warnings.push("The BOM has no part number column. Add manufacturer part numbers to identify the parts.");
+  for (const { row, cell, skip } of lines(table)) {
+    const ref = cell("designator");
+    const count = placement ? 1 : designatorCount(ref);
+    if (!skip) components += count;
+    if (count + assembly.length > maxCsvRows) {
+      problems.push(tooManyComponents);
+      break;
+    }
+    if (!skip && cell("dnp") && !/^(no|n|false|0|-)$/i.test(cell("dnp"))) problems.push("Row " + row + " has an unclear DNP flag. Use yes or no.");
+    const refs = placement || !count ? [ref] : designatorsOf(ref);
+    if (!ref) problems.push("Row " + row + " has no designator. Give each part a reference.");
+    if (placement && /[\s,;]/.test(ref)) problems.push("Row " + row + " has several designators. Give each position one row.");
+    if (!placement && !skip && cell("quantity") && Number(cell("quantity")) !== count)
+      problems.push("Row " + row + " has " + count + " designators. Make the quantity match the designators.");
+    for (const designator of refs) {
+      const key = designator.toUpperCase();
+      if (designator && !/^[A-Za-z0-9_][A-Za-z0-9_.+:/-]*$/.test(designator))
+        problems.push("Row " + row + " has an unclear designator. Use a reference such as R1.");
+      if (seen.has(key))
+        problems.push("Row " + row + " repeats " + designator + " from row " + seen.get(key) + ". Give each part a unique designator.");
+      else if (key) seen.set(key, row);
+      const part: AssemblyRow = { row, designator, skipped: skip, polarity: publicText(cell("polarity")) };
+      assembly.push(part);
+      if (skip) continue;
+      if (!placement) {
+        part.value = publicText(cell("value"));
+        part.footprint = publicText(cell("footprint"));
+        part.mpn = publicText(cell("partNumber"));
+        part.manufacturer = publicText(cell("manufacturer"));
+        if (designator === refs[0] && !part.mpn && !part.value && !part.footprint)
+          problems.push("Row " + row + " has no part details. Add a value or manufacturer part number.");
+        continue;
+      }
+      const side = normalize(cell("layer"));
+      const mirror = /^mirror/i.test(header[columns.layer ?? -1] ?? "");
+      if (/^(b|bot|bottom|back|bcu|bottomlayer|16)$/.test(side) || (mirror && /^(yes|true|1)$/.test(side))) {
+        part.side = "bottom";
+        bottom++;
+      } else if (/^(t|top|front|fcu|toplayer)$/.test(side) || (mirror ? /^(no|false|0)$/.test(side) : side === "1")) part.side = "top";
+      else problems.push("Row " + row + " has no clear side. Set Layer to Top or Bottom.");
+      const angle = cell("rotation")
+        .replace(/\s*(°|deg)$/i, "")
+        .replace(",", ".");
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(angle) || Number(angle) < 0 || Number(angle) > 360)
+        problems.push("Row " + row + " needs a rotation from 0 to 360 degrees. Check the angle and export again.");
+      else part.rotation = Number(angle);
+      for (const axis of ["x", "y"] as const) {
+        const value = cell(axis);
+        const match = /^([+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+))\s*(mm|mils?|in|inch)?$/i.exec(value);
+        const declared = unitOf(header[columns[axis] ?? -1] ?? "");
+        const unit = unitOf(value) ?? unitOf(cell("units")) ?? declared ?? "mm";
+        if (declared) units.add(declared);
+        if (cell("units")) units.add(unitOf(cell("units")) ?? "unknown");
+        units.add(unit);
+        const mm = Number(match?.[1].replace(",", ".")) * (unit === "mil" ? 0.0254 : unit === "in" ? 25.4 : 1);
+        if (!Number.isFinite(mm))
+          problems.push("Row " + row + " has no " + axis.toUpperCase() + " position. Export the placement file again with positions in mm.");
+        else part[axis === "x" ? "xMm" : "yMm"] = unit === "mm" ? mm : Number(mm.toPrecision(14));
+      }
+    }
+    if (skip) warnings.push("Row " + row + " is marked do not place. Check that the part should stay off the board.");
+    else if (!placement) {
+      const price = Number(cell("price").replace(/[$\s]/g, "").replace(",", "."));
+      if (!cell("price") || !Number.isFinite(price) || price < 0) priced = false;
+      else cost += price * count;
+    }
   }
-  if (empty) problems.push(`${empty} ${empty === 1 ? "line has" : "lines have"} no designator.`);
-  if (components > maxCsvRows) problems.push(tooManyComponents);
-  if (columns.partNumber === undefined)
-    warnings.push("The BOM has no part number column. Summonmade chooses parts by value and footprint, and asks you when a part is not clear.");
-  else if (withoutNumber) warnings.push(`${withoutNumber} ${withoutNumber === 1 ? "line has" : "lines have"} no part number.`);
+  if (units.size > 1 || units.has("unknown")) problems.push("The placement file mixes units or has an unknown unit. Export every position in mm.");
+  if (!components) problems.push("The file has no parts to place. Export the populated parts.");
+  const partCount = `${components} ${components === 1 ? "component" : "components"}`;
+  const summary = placement
+    ? `Placement for ${partCount}${bottom ? `, ${bottom} on the bottom side` : ""}.`
+    : `BOM with ${data.length} ${data.length === 1 ? "line" : "lines"} and ${partCount} per board.`;
   return {
-    ok: problems.length === 0,
-    kind: "bom",
-    format: "BOM CSV",
-    summary: `BOM with ${data.length} ${data.length === 1 ? "line" : "lines"} and ${components} ${components === 1 ? "component" : "components"} per board.`,
+    ok: !problems.length,
+    kind: placement ? "placement" : "bom",
+    format: (placement ? "Placement " : "BOM ") + format,
+    summary,
     problems,
     warnings,
-    columns: header,
     rows: data.length,
+    columns: Object.values(columns)
+      .sort((a, b) => a - b)
+      .map((i) => header[i]),
     components,
-    ...(priced && data.length && { componentCostCents: Math.round(cost * 100) }),
+    assembly,
+    ...(!placement && priced && { componentCostCents: Math.round(cost * 100) }),
   };
+}
+
+export function reviewAssembly(checks: FileCheck[]) {
+  const boms = checks.filter((c) => c.kind === "bom");
+  const placements = checks.filter((c) => c.kind === "placement");
+  if (boms.length > 1 || placements.length > 1) {
+    for (const c of [...boms, ...placements]) {
+      c.ok = false;
+      c.problems.push("Several files describe the same board. Give each board one BOM and one placement file.");
+    }
+    return;
+  }
+  const [bom] = boms;
+  const [placement] = placements;
+  if (!bom?.assembly || !placement?.assembly) return;
+  const parts = new Map(bom.assembly.map((p) => [p.designator, p]));
+  const placed = new Set<string>();
+  for (const p of placement.assembly) {
+    if (p.skipped) continue;
+    const line = parts.get(p.designator);
+    if (!line || line.skipped)
+      placement.problems.push(
+        "Row " + p.row + " places " + p.designator + (line ? " marked do not place" : " without a BOM line") + ". Check both files and export again.",
+      );
+    else {
+      placed.add(p.designator);
+      Object.assign(p, {
+        manufacturer: line.manufacturer,
+        mpn: line.mpn,
+        matched: line.matched,
+        value: line.value,
+        footprint: line.footprint,
+        polarity: p.polarity ?? line.polarity,
+      });
+    }
+  }
+  for (const p of parts.values())
+    if (!p.skipped && !placed.has(p.designator))
+      bom.problems.push("Row " + p.row + " lists " + p.designator + " without a placement. Add a position or mark the part do not place.");
+  bom.ok = !bom.problems.length;
+  placement.ok = !placement.problems.length;
 }

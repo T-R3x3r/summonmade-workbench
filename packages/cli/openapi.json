@@ -781,7 +781,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
               "description": "The file name, which is also its address in the order."
             }
           },
@@ -859,7 +859,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -915,7 +915,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -3078,13 +3078,224 @@
             "description": "True: the factory sends the production file for a confirmation before production. The order waits for the answer.",
             "type": "boolean"
           },
-          "markOnPcb": {
-            "description": "The factory's order mark on the board: remove (standard, no mark) or serial-barcode (a 2D barcode with a serial number on each board).",
-            "type": "string",
-            "enum": [
-              "remove",
-              "serial-barcode"
+          "delivery": {
+            "description": "Single boards (standard), a customer-panel in the files or a factory-panel of one design. Give x columns and y rows. Bare board quantity counts panels. Assembly quantity counts individual boards.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "single"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "customer-panel"
+                  },
+                  "x": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 999
+                  },
+                  "y": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 999
+                  }
+                },
+                "required": [
+                  "kind",
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "factory-panel"
+                  },
+                  "x": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 999
+                  },
+                  "y": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 999
+                  },
+                  "routing": {
+                    "type": "string",
+                    "enum": [
+                      "v-cut",
+                      "tab-routing"
+                    ]
+                  },
+                  "columnSpacingMm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "rowSpacingMm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 400
+                  },
+                  "rails": {
+                    "type": "object",
+                    "properties": {
+                      "sides": {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "top-bottom",
+                          "left-right"
+                        ]
+                      },
+                      "widthMm": {
+                        "type": "number",
+                        "minimum": 3,
+                        "maximum": 400
+                      }
+                    },
+                    "required": [
+                      "sides",
+                      "widthMm"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "x",
+                  "y",
+                  "routing"
+                ],
+                "additionalProperties": false
+              }
             ]
+          },
+          "markOnPcb": {
+            "description": "Remove the mark (standard), request the order number or print a serial barcode. The standard barcode is an 8 mm QR code starting at 0001.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "remove"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "order-number"
+                  },
+                  "position": {
+                    "description": "For specified, show the position in the Gerber files.",
+                    "type": "string",
+                    "enum": [
+                      "any",
+                      "specified"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "serial-barcode"
+                  },
+                  "position": {
+                    "description": "For specified, show the position in the Gerber files.",
+                    "type": "string",
+                    "enum": [
+                      "any",
+                      "specified"
+                    ]
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "maxLength": 69,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "start": {
+                    "type": "string",
+                    "pattern": "^(?!0+$)[0-9]{4,7}$"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "qr",
+                      "data-matrix"
+                    ]
+                  },
+                  "sizeMm": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 5
+                      },
+                      {
+                        "type": "number",
+                        "const": 8
+                      },
+                      {
+                        "type": "number",
+                        "const": 10
+                      }
+                    ]
+                  },
+                  "printing": {
+                    "type": "string",
+                    "enum": [
+                      "barcode",
+                      "number",
+                      "both"
+                    ]
+                  },
+                  "addUniqueCode": {
+                    "description": "Include the factory code between the prefix and number. Standard is true.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "remark": {
+            "description": "Instructions for the factory about this board.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           },
           "electricalTest": {
             "description": "The electrical test: full flying probe test (standard). Aluminium and copper core boards also take random or none.",
@@ -3413,7 +3624,7 @@
           "drawing": {
             "description": "A PDF drawing in the part files, up to 20 MB, that shows the positions of the inserts.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
           },
           "packaging": {
             "description": "The box of the parts: plain (standard) or the box with the logo of the factory. Both cost the same.",
@@ -3449,12 +3660,12 @@
           "drawing": {
             "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the tolerances, the surface roughness and the threads. A tolerance or roughness that needs a drawing needs this file.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
           },
           "markingDrawing": {
             "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of UV printing or laser marking. Without it, a DXF in options.cnc.drawing serves for the artwork.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
           }
         },
         "description": "CNC machining: finishing steps, threads and drawings. Every field is optional."
@@ -3486,12 +3697,12 @@
           "drawing": {
             "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the threads, and for an assembly the assembly and the welds.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
           },
           "markingDrawing": {
             "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of silkscreen or laser marking. Without it, a DXF in options.sheet.drawing serves for the artwork.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
           }
         },
         "description": "Sheet metal: finishing steps, threads, welding and drawings. Every field is optional."
@@ -3787,7 +3998,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 10000,
-            "description": "The number of pieces of each part."
+            "description": "The number of pieces. For bare board panels, count panels. For assembly, count individual boards."
           },
           "board": {
             "description": "For the processes pcb and pcb-assembly: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
@@ -3806,7 +4017,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -3856,7 +4067,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 10000,
-            "description": "The number of pieces of each part."
+            "description": "The number of pieces. For bare board panels, count panels. For assembly, count individual boards."
           },
           "board": {
             "description": "For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
@@ -3942,7 +4153,7 @@
               "dxf",
               "pdf"
             ],
-            "description": "mesh: STL or 3MF. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV files for assembly. step: a 3D CAD model. dxf: a flat drawing. pdf: a drawing."
+            "description": "mesh: STL or 3MF. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV, TSV, XLS or XLSX files for assembly. step: a 3D CAD model. dxf: a flat drawing. pdf: a drawing."
           },
           "format": {
             "type": "string",
@@ -4017,17 +4228,76 @@
             "type": "boolean"
           },
           "columns": {
-            "description": "The column names of a CSV file.",
+            "description": "The column names of an assembly file.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "rows": {
-            "description": "The data rows of a CSV file.",
+            "description": "The data rows of an assembly file.",
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "assembly": {
+            "description": "Each BOM or placement row, whether read or skipped, with the library match, side, position in mm, factory rotation and polarity.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "designator": {
+                  "type": "string"
+                },
+                "skipped": {
+                  "type": "boolean"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "footprint": {
+                  "type": "string"
+                },
+                "manufacturer": {
+                  "type": "string"
+                },
+                "mpn": {
+                  "type": "string"
+                },
+                "matched": {
+                  "type": "boolean"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "bottom"
+                  ]
+                },
+                "xMm": {
+                  "type": "number"
+                },
+                "yMm": {
+                  "type": "number"
+                },
+                "rotation": {
+                  "type": "number"
+                },
+                "polarity": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "row",
+                "designator",
+                "skipped"
+              ]
+            }
           },
           "components": {
             "description": "The number of components to place on one board.",
@@ -4131,7 +4401,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
             "description": "The file name, which is also its address in the order."
           },
           "size": {
@@ -4450,13 +4720,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 10000,
-            "description": "The number of pieces of each part."
+            "description": "The number of pieces. For bare board panels, count panels. For assembly, count individual boards."
           },
           "files": {
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
               "description": "The file name, which is also its address in the order."
             },
             "description": "The names of the order files that make this part. In an order of one part, every file of the order belongs to the part."

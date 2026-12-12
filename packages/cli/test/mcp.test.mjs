@@ -70,6 +70,9 @@ test("MCP checks files, validates the path list and filters profile rules", asyn
   const { structuredContent } = await call("check_files", { paths: ["box.stl", "part.3mf"].map((file) => join(fixtures, file)) });
   assert.equal(structuredContent.passed, true);
   assert.deepEqual(structuredContent.files.map((file) => file.check.format), ["Binary STL", "3MF"]);
+  const pair = await call("check_files", { paths: ["clock-bom.csv", "clock-cpl.csv"].map(file => join(fixtures, file)) });
+  assert.equal(pair.structuredContent.files[1].check.assembly[2].mpn, "STM32G030F6P6");
+  assert.equal(pair.structuredContent.files[1].check.assembly[2].rotation, 180);
   const bad = await call("check_files", { paths: "box.stl" }, true);
   assert.doesNotMatch(JSON.stringify(bad.content), /does not exist/);
   const { rules } = (await call("profile_rules", { words: "track width" })).structuredContent;
