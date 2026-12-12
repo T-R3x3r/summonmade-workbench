@@ -81,13 +81,16 @@ test("Browser sign-in binds PKCE to the loopback callback and refreshes only for
   if (process.platform === "win32") {
     const script = [
       "$acl = [System.IO.File]::GetAccessControl($env:SETTINGS)",
-      "$rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])",
-      "$acl.AreAccessRulesProtected -and $rules.Count -eq 1 -and !$rules[0].IsInherited -and $rules[0].IdentityReference -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().User",
+      "$rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) | ForEach-Object { @{ sid = $_.IdentityReference.Value; inherited = $_.IsInherited } })",
+      "ConvertTo-Json -Compress @{ protected = $acl.AreAccessRulesProtected; user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; rules = $rules }",
     ].join("\n");
-    const result = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    const acl = JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
       encoding: "utf8", windowsHide: true, env: { ...process.env, SETTINGS: settings },
-    });
-    assert.equal(result.trim(), "True");
+    }));
+    const rules = [acl.rules].flat();
+    assert.ok(acl.protected, JSON.stringify(acl));
+    assert.ok(rules.some((rule) => rule.sid === acl.user), JSON.stringify(acl));
+    assert.ok(rules.every((rule) => !rule.inherited && [acl.user, "S-1-5-18", "S-1-5-32-544"].includes(rule.sid)), JSON.stringify(acl));
   } else assert.equal(statSync(settings).mode & 0o077, 0);
 });
 
