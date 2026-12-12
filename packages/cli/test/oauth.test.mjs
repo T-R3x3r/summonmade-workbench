@@ -80,7 +80,7 @@ test("Browser sign-in binds PKCE to the loopback callback and refreshes only for
   assert.deepEqual(JSON.parse(readFileSync(settings)), { apiUrl: api.url });
   if (process.platform === "win32") {
     const script = [
-      "$acl = Get-Acl -LiteralPath $env:SETTINGS",
+      "$acl = [System.IO.File]::GetAccessControl($env:SETTINGS)",
       "$rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])",
       "$acl.AreAccessRulesProtected -and $rules.Count -eq 1 -and !$rules[0].IsInherited -and $rules[0].IdentityReference -eq [System.Security.Principal.WindowsIdentity]::GetCurrent().User",
     ].join("\n");

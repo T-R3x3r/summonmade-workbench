@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, realpathSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { test } from "node:test";
 import { workspace } from "./helpers.mjs";
 
@@ -62,7 +62,8 @@ test("KiCad receives absolute paths, refills supported zones and leaves no repor
     assert.equal(result.code, 0, result.stdout);
     assert.equal(result.json().kicad, "9");
     const { args } = JSON.parse(readFileSync(join(home, "invocation.json")));
-    assert.equal(args.at(-1), join(home, file));
+    assert.ok(isAbsolute(args.at(-1)));
+    assert.equal(realpathSync(args.at(-1)), realpathSync(join(home, file)));
     assert.equal(args.includes("--refill-zones"), help === "--refill-zones");
     assert.equal(args.includes("--schematic-parity"), kind === "drc");
     assert.ok(!existsSync(dirname(args[args.indexOf("--output") + 1])));
