@@ -128,7 +128,7 @@ export const localTools: LocalTool[] = [
   {
     name: "list_design_files",
     title: "List design files",
-    description: "Lists the design files in a folder and its subfolders: meshes (STL, 3MF), STEP, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files.",
+    description: "Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files.",
     input: { type: "object", properties: { folder: path("The folder; the current folder without it.") } },
     run: ({ folder }) => ({ files: designFiles(folder ?? ".") }),
   },
@@ -137,9 +137,9 @@ export const localTools: LocalTool[] = [
     title: "Check design files",
     description:
       "Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder.",
-    input: { type: "object", properties: { paths: { type: "array", items: { type: "string" }, description: "Files or folders." } }, required: ["paths"] },
-    run: async ({ paths }) => {
-      const files = await checkPaths(paths);
+    input: { type: "object", properties: { material: { type: "string", description: "Print material for size and color checks." }, paths: { type: "array", items: { type: "string" }, description: "Files or folders." } }, required: ["paths"] },
+    run: async ({ paths, material }) => {
+      const files = await checkPaths(paths, material);
       return { passed: files.every((f) => f.check.ok), files };
     },
   },

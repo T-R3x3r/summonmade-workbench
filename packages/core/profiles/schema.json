@@ -46,7 +46,7 @@
           "properties": {
             "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
             "name": { "type": "string" },
-            "technology": { "enum": ["sla", "mjf", "sls", "slm", "fdm"] },
+            "technology": { "enum": ["sla", "mjf", "sls", "slm", "fdm", "wjp", "bj"] },
             "class": { "type": "string" },
             "aliases": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9]+$" }, "description": "Other spellings: lower case letters and digits only." }
           }

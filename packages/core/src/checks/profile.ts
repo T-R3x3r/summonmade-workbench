@@ -69,7 +69,7 @@ export const PROCESSES: ProcessId[] = ["pcb", "pcb-assembly", "3d-print", "cnc",
 export const profile = standard as unknown as Profile;
 export const profileLabel = `${profile.id} ${profile.version}`;
 
-const TECHNOLOGIES = ["sla", "mjf", "sls", "slm", "fdm"];
+const TECHNOLOGIES = ["sla", "mjf", "sls", "slm", "fdm", "wjp", "bj"];
 
 const same = (a: Scalar, b: Scalar) =>
   typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 1e-9 : String(a).toLowerCase() === String(b).toLowerCase();

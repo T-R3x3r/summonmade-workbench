@@ -1,5 +1,6 @@
+import { formatSize, type MeshMeasures, measureMesh, meshFindings, round } from "./mesh";
+import { checkImage } from "./obj";
 import type { FileCheck } from "./types";
-import { formatSize, measureMesh, meshFindings, round, type MeshMeasures } from "./mesh";
 import { maxUnpackedBytes, unpackBudget, ZipError, zipEntries, zipRead } from "./zip";
 
 // Components can point to objects in other model parts: the production extension that slicers use.
@@ -96,7 +97,7 @@ const coordinates = () => new Growing(new Float64Array(96), (size) => new Float6
 const corners = () => new Growing(new Uint32Array(96), (size) => new Uint32Array(size));
 
 interface ModelObject {
-  mesh?: { positions: Float64Array; indices: Uint32Array; measures: MeshMeasures };
+  mesh?: { color: boolean; positions: Float64Array; indices: Uint32Array; measures: MeshMeasures };
   components: { path: string; id: string; transform: Matrix }[];
 }
 
@@ -113,9 +114,13 @@ interface ModelPart {
   items: { key: string; transform: Matrix }[];
 }
 
-function parseModel(path: string, xml: string, read: ModelRead): ModelPart {
+function parseModel(path: string, xml: string, read: ModelRead, images: Set<string>): ModelPart {
   const part: ModelPart = { build: false, items: [] };
-  let object: { id: string; components: ModelObject["components"] } | null = null;
+  const palettes = new Map<string, number>();
+  const textures = new Set<string>();
+  let palette: string | undefined;
+  const colored = (pid?: string, index?: string) => !!pid && index !== undefined && /^\d+$/.test(index) && Number(index) < (palettes.get(pid) ?? 0);
+  let object: { id: string; pid?: string; index?: string; color: boolean; components: ModelObject["components"] } | null = null;
   // The first mesh of the open object.
   let mesh: "none" | "open" | "done" = "none";
   let positions = coordinates();
@@ -129,12 +134,27 @@ function parseModel(path: string, xml: string, read: ModelRead): ModelPart {
     const nameStart = closing ? at + 2 : at + 1;
     let nameEnd = nameStart;
     while (nameEnd < close && !isSpace(xml.charCodeAt(nameEnd)) && xml.charCodeAt(nameEnd) !== 47) nameEnd++;
-    const name = nameEnd - nameStart <= 16 ? xml.slice(nameStart, nameEnd) : "";
+    const name = nameEnd - nameStart <= 48 ? xml.slice(nameStart, nameEnd).split(":").pop() : "";
     const empty = !closing && xml.charCodeAt(close - 1) === 47;
     const attrs = () => xml.slice(nameEnd, empty ? close - 1 : close);
 
     if (!closing && (name === "object" || name === "component" || name === "item") && ++read.records > maxPlacements * 2)
       throw new ModelError("The 3MF contains too many objects and references. Simplify the model.");
+    if (!closing && name === "texture2d") {
+      const [id, file] = attributes(attrs(), ["id", "path"]);
+      if (id && file && images.has(file.startsWith("/") ? file : path.slice(0, path.lastIndexOf("/") + 1) + file)) textures.add(id);
+    } else if (name === "texture2dgroup") {
+      const [id, texture] = attributes(attrs(), ["id", "texid"]);
+      palette = !closing && texture && textures.has(texture) ? id : undefined;
+    } else if (!closing && name === "tex2coord" && palette) {
+      const [u, v] = attributes(attrs(), ["u", "v"]);
+      if (Number.isFinite(Number(u)) && Number.isFinite(Number(v))) palettes.set(palette, (palettes.get(palette) ?? 0) + 1);
+    } else if (name === "colorgroup" || name === "basematerials") {
+      palette = closing ? undefined : attributes(attrs(), ["id"])[0];
+    } else if (!closing && palette && (name === "color" || name === "base")) {
+      const value = attributes(attrs(), [name === "base" ? "displaycolor" : "color"])[0];
+      if (value && /^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value)) palettes.set(palette, (palettes.get(palette) ?? 0) + 1);
+    }
     if (closing) {
       if (name === "mesh" && mesh === "open") mesh = "done";
       else if (name === "object" && object) {
@@ -144,7 +164,7 @@ function parseModel(path: string, xml: string, read: ModelRead): ModelPart {
           const count = p.length / 3;
           const ix = indices.values();
           if (ix.some((i) => i >= count)) throw new ModelError("A 3MF triangle refers to a missing vertex. Export the part again.");
-          done.mesh = { positions: p, indices: ix, measures: measureMesh(p, ix) };
+          done.mesh = { color: object.color, positions: p, indices: ix, measures: measureMesh(p, ix) };
         }
         read.objects.set(`${path}#${object.id}`, done);
         object = null;
@@ -152,9 +172,9 @@ function parseModel(path: string, xml: string, read: ModelRead): ModelPart {
     } else if (name === "object") {
       // An object inside an object is not valid 3MF; its content counts for the outer object.
       if (!object) {
-        const [id] = attributes(attrs(), ["id"]);
+        const [id, pid, index] = attributes(attrs(), ["id", "pid", "pindex"]);
         if (id) {
-          object = { id, components: [] };
+          object = { id, pid, index, color: false, components: [] };
           mesh = "none";
           if (empty) {
             read.objects.set(`${path}#${id}`, { components: [] });
@@ -169,14 +189,15 @@ function parseModel(path: string, xml: string, read: ModelRead): ModelPart {
         indices = corners();
       }
     } else if (object && mesh === "open" && name === "vertex") {
-      if (++read.vertices > max3mfMeshSize)
-        throw new ModelError(`The 3MF has more than ${max3mfMeshSize.toLocaleString("en")} vertices. Simplify the model.`);
+      if (++read.vertices > max3mfMeshSize) throw new ModelError(`The 3MF has more than ${max3mfMeshSize.toLocaleString("en")} vertices. Simplify the model.`);
       const [x, y, z] = attributes(attrs(), ["x", "y", "z"]);
       positions.push(Number(x));
       positions.push(Number(y));
       positions.push(Number(z));
     } else if (object && mesh === "open" && name === "triangle") {
-      const tri = attributes(attrs(), ["v1", "v2", "v3"]).map(Number);
+      const [a, b, c, pid, p1] = attributes(attrs(), ["v1", "v2", "v3", "pid", "p1"]);
+      object.color ||= colored(pid ?? object.pid, p1 ?? object.index);
+      const tri = [a, b, c].map(Number);
       if (!tri.every((i) => Number.isInteger(i) && i >= 0 && i < 2 ** 32))
         throw new ModelError("A 3MF triangle has an invalid vertex number. Export the part again.");
       if (++read.triangles > max3mfMeshSize)
@@ -221,11 +242,17 @@ async function read3mf(bytes: Uint8Array): Promise<FileCheck> {
   const decoder = new TextDecoder();
   const read: ModelRead = { objects: new Map(), vertices: 0, triangles: 0, records: 0 };
   const budget = unpackBudget();
+  const images = new Set<string>();
+  for (const entry of entries) {
+    const ext = /\.(png|jpe?g)$/i.exec(entry.name)?.[1];
+    if (ext && checkImage(ext.toLowerCase(), await zipRead(bytes, entry, maxUnpackedBytes, budget)).ok)
+      images.add("/" + entry.name.replace(/^\//, ""));
+  }
   let root: ModelPart | undefined;
   for (const entry of models) {
     const xml = decoder.decode(await zipRead(bytes, entry, maxUnpackedBytes, budget));
     const path = `/${entry.name.replace(/^\//, "")}`;
-    const part = parseModel(path, xml, read);
+    const part = parseModel(path, xml, read, images);
     // The root model is the one with the build; slicers keep their objects in other parts.
     if (part.build && (!root || path.toLowerCase() === "/3d/3dmodel.model")) root = part;
   }
@@ -301,6 +328,7 @@ async function read3mf(bytes: Uint8Array): Promise<FileCheck> {
     sizeMm: size.map((v) => round(v, 2)),
     volumeCm3: round(volumeCm3, 3),
     triangles,
+    color: instances.every(({ mesh }) => mesh.color),
     closed: openEdges === 0 && triangles > 0,
     parts,
     units: unitNames[unit] ?? unit,

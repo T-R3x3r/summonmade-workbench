@@ -781,7 +781,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           },
@@ -859,7 +859,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -915,7 +915,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -3509,8 +3509,57 @@
       "AssemblyBuild": {
         "type": "object",
         "properties": {
+          "stencilFile": {
+            "description": "Full assembly: the name of a Gerber paste file (.gtp or .gbp) in the part files for a customer stencil.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "functionTest": {
+            "description": "Full assembly: the name of a PDF in the part files with the test steps and pass criteria.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "programming": {
+            "description": "Full assembly: program the chip after assembly, subject to factory review.",
+            "type": "object",
+            "properties": {
+              "chip": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120,
+                "description": "The manufacturer's chip part number."
+              },
+              "interface": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "The programming interface and pinout."
+              },
+              "firmware": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The name of a HEX or BIN file in the part files."
+              },
+              "procedure": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "The name of a PDF in the part files with a board image, programming steps and pass criteria."
+              }
+            },
+            "required": [
+              "chip",
+              "interface",
+              "firmware",
+              "procedure"
+            ],
+            "additionalProperties": false
+          },
           "type": {
-            "description": "The assembly service. basic: one side, for boards that fit the basic line (FR-4 of 2, 4 or 6 layers with a common mask, finish and thickness, up to 30 or 50 boards). full: one or both sides, any FR-4 board; boards under 70 × 70 mm get edge rails. Standard: basic when the board fits, else full.",
+            "description": "The assembly service. basic: one side, for boards that fit the basic line (FR-4 of 2, 4 or 6 layers with a common mask, finish and thickness, up to 30 or 50 boards). full: one or both sides on FR-4, flex, aluminium and HDI boards. Boards under 70 × 70 mm get edge rails. Standard: basic when the board fits, else full.",
             "type": "string",
             "enum": [
               "basic",
@@ -3592,11 +3641,55 @@
             }
           },
           "paintedSurfaces": {
-            "description": "Spray painting: the painted surfaces, exterior (standard) or all (the inside and the outside).",
-            "type": "string",
-            "enum": [
-              "exterior",
-              "all"
+            "description": "Paint the exterior (standard), all surfaces or specified faces. For specified faces, name one to three PNG or JPEG pictures in the part files, up to 10 MB each.",
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "exterior",
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "specified"
+                  },
+                  "pictures": {
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "allOf": [
+                        {
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                        },
+                        {
+                          "pattern": "\\.(png|jpe?g)$"
+                        }
+                      ],
+                      "description": "The file name, which is also its address in the order."
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "pictures"
+                ],
+                "additionalProperties": false
+              }
             ]
           },
           "inserts": {
@@ -3622,9 +3715,16 @@
             ]
           },
           "drawing": {
-            "description": "A PDF drawing in the part files, up to 20 MB, that shows the positions of the inserts.",
+            "description": "A PNG or PDF in the part files, up to 20 MB, showing the insert positions.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
+            "allOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+              },
+              {
+                "pattern": "\\.(png|pdf)$"
+              }
+            ]
           },
           "packaging": {
             "description": "The box of the parts: plain (standard) or the box with the logo of the factory. Both cost the same.",
@@ -3660,12 +3760,12 @@
           "drawing": {
             "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the tolerances, the surface roughness and the threads. A tolerance or roughness that needs a drawing needs this file.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
           },
           "markingDrawing": {
             "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of UV printing or laser marking. Without it, a DXF in options.cnc.drawing serves for the artwork.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
           }
         },
         "description": "CNC machining: finishing steps, threads and drawings. Every field is optional."
@@ -3697,12 +3797,12 @@
           "drawing": {
             "description": "A PDF or DXF drawing in the part files, up to 20 MB, with the threads, and for an assembly the assembly and the welds.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
           },
           "markingDrawing": {
             "description": "A DXF drawing in the part files, up to 20 MB, with the artwork of silkscreen or laser marking. Without it, a DXF in options.sheet.drawing serves for the artwork.",
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
           }
         },
         "description": "Sheet metal: finishing steps, threads, welding and drawings. Every field is optional."
@@ -4017,7 +4117,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -4151,9 +4251,12 @@
               "placement",
               "step",
               "dxf",
-              "pdf"
+              "pdf",
+              "image",
+              "paste",
+              "firmware"
             ],
-            "description": "mesh: STL or 3MF. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV, TSV, XLS or XLSX files for assembly. step: a 3D CAD model. dxf: a flat drawing. pdf: a drawing."
+            "description": "mesh: STL, OBJ, textured ZIP or 3MF. image: PNG or JPEG. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV, TSV, XLS or XLSX files for assembly. step: a 3D CAD model. dxf: a flat drawing. pdf: a drawing. paste: a Gerber paste layer. firmware: Intel HEX or binary firmware."
           },
           "format": {
             "type": "string",
@@ -4187,6 +4290,10 @@
           "volumeCm3": {
             "description": "The volume of the material, in cubic centimetres.",
             "type": "number"
+          },
+          "color": {
+            "description": "The model has assigned colors or linked textures.",
+            "type": "boolean"
           },
           "triangles": {
             "type": "integer",
@@ -4401,7 +4508,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
             "description": "The file name, which is also its address in the order."
           },
           "size": {
@@ -4726,7 +4833,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             },
             "description": "The names of the order files that make this part. In an order of one part, every file of the order belongs to the part."
@@ -7233,7 +7340,7 @@
                           },
                           "needsFile": {
                             "type": "boolean",
-                            "description": "True when the choice needs a file for the factory, which the automatic order does not send."
+                            "description": "True when the choice needs a file in options.assembly."
                           }
                         },
                         "required": [
@@ -7344,6 +7451,13 @@
                         "null"
                       ]
                     },
+                    "formats": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "The model formats for this material."
+                    },
                     "buildTimes": {
                       "type": "array",
                       "items": {
@@ -7374,6 +7488,7 @@
                     "technology",
                     "colors",
                     "standardColor",
+                    "formats",
                     "buildTimes"
                   ]
                 }

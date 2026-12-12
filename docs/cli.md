@@ -781,11 +781,15 @@ API: `deleteWebhook`.
 
 ### summonmade check
 
-Check design files against the standard factory profile: STL, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
+Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
 
 ```sh
 summonmade check <file|folder...>
 ```
+
+| Flag | What it does |
+| --- | --- |
+| `--material <name>` | Check print dimensions and color for this material. |
 
 ### summonmade files list
 

@@ -430,11 +430,12 @@ add({
 add({
   words: ["check"],
   group: "Local",
-  summary: "Check design files against the standard factory profile: STL, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
+  summary: "Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
   usage: "<file|folder...>",
+  flags: [["--material <name>", "Check print dimensions and color for this material."]],
   async run(ctx) {
     if (!ctx.values.length) throw new UsageError("Name files or folders: summonmade check case.stl board.zip.");
-    const results = await checkPaths(ctx.values);
+    const results = await checkPaths(ctx.values, flag(ctx.args, "material"));
     ctx.result(results, (rows: typeof results) =>
       rows.length
         ? rows

@@ -75,14 +75,58 @@ function zipOf(files, options = {}) {
 
 const outline = "%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.1*%\nD10*\nX0Y0D02*\nX50000000Y0D01*\nX50000000Y30000000D01*\nX0Y30000000D01*\nX0Y0D01*\nM02*\n";
 
-async function checkFile(t, name, bytes) {
+async function checkFile(t, name, bytes, material) {
   const { home, run } = workspace(t);
   writeFileSync(join(home, name), bytes);
-  const result = await run("check", name, "--json");
+  const result = await run("check", name, ...(material ? ["--material", material] : []), "--json");
   const [{ check }] = result.json();
   assert.equal(result.code, check.ok ? 0 : 1, result.stderr);
   return check;
 }
+
+const tetrahedron = "v 0 0 0\nv 12 0 0\nv 0 12 0\nv 0 0 12\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf -2 -4 -1\n";
+
+test("OBJ faces, coordinates and material limits", async t => {
+  const check = await checkFile(t, "part.obj", tetrahedron, "Resin (SLA)");
+  assert.deepEqual(check.problems, []);
+  assert.equal(check.volumeCm3, 0.288);
+  for (const bad of ["NaN", "Infinity", "1e500"])
+    assert.deepEqual((await checkFile(t, "bad.obj", tetrahedron.replace("12", bad))).problems, ["An OBJ coordinate is missing or not finite. Export the mesh with finite coordinates."]);
+  assert.deepEqual((await checkFile(t, "bad.obj", tetrahedron.replace("-4", "-5"))).problems, ["An OBJ face refers to a missing vertex, texture coordinate or normal. Export the mesh again."]);
+  assert.deepEqual((await checkFile(t, "part.obj", tetrahedron, "PLA (FDM)")).problems, ["The part measures 12 × 12 × 12 mm. For PLA (FDM), use at least 30 × 30 × 10 mm (rule print.size.min)."]);
+  assert.deepEqual((await checkFile(t, "part.obj", tetrahedron, "PAC")).problems, ["Nylon PAC needs a color 3MF. Assign colors to the model and export the part again."]);
+});
+
+test("The factory profile distinguishes build volumes and minimum sizes by material", async t => {
+  const part = (material, length) => checkFile(t, "part.obj", tetrahedron.replace("12", String(length)), material);
+  assert.deepEqual((await part("Nylon, white (SLS)", 550)).problems, []);
+  assert.deepEqual((await part("Nylon, white B (SLS)", 550)).problems, ["The part measures 550 × 12 × 12 mm. For Nylon, white B (SLS), use at most 400 × 350 × 350 mm (rule print.size.max)."]);
+  assert.deepEqual((await part("Stainless steel 316L (BJ)", 101)).problems, ["The part measures 101 × 12 × 12 mm. For Stainless steel 316L (BJ), use at most 100 × 100 × 100 mm (rule print.size.max)."]);
+  assert.deepEqual((await part("TPU (FDM)", 30)).problems, []);
+});
+
+test("The texture ZIP resolves the material, UVs and PNG by relative path", async t => {
+  const obj = "mtllib part.mtl\nusemtl Blue\nvt 0 0\n" + tetrahedron.replace(/^f .+$/gm, line => line.replace(/-?\d+/g, "$&/1"));
+  const files = [["part.obj", obj], ["part.mtl", "newmtl Blue\nmap_Kd img/blue.png"]];
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+  const check = data => checkFile(t, "part.zip", zipOf(data), "Full-color resin (WJP)");
+  assert.deepEqual((await check([...files, ["img/blue.png", png]])).problems, []);
+  assert.deepEqual((await check(files)).problems, ["Include a PNG texture linked by map_Kd for every OBJ material."]);
+  assert.deepEqual((await check([...files, ["img/blue.png", "broken"]])).problems, ["A texture is not a complete PNG. Export the picture again."]);
+});
+
+test("Nylon PAC needs an assigned 3MF color", async t => {
+  const vertices = [[0,0,0],[12,0,0],[0,12,0],[0,0,12]].map(([x,y,z]) => `<vertex x="${x}" y="${y}" z="${z}"/>`).join("");
+  const faces = [[0,2,1],[0,1,3],[1,2,3],[2,0,3]].map(([a,b,c]) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`).join("");
+  const model = `<model xmlns:m="http://schemas.microsoft.com/3dmanufacturing/material/2015/02"><resources><m:colorgroup id="2"><m:color color="#ff0000"/></m:colorgroup><object id="1" pid="2" pindex="0"><mesh><vertices>${vertices}</vertices><triangles>${faces}</triangles></mesh></object></resources><build><item objectid="1"/></build></model>`;
+  const check = xml => checkFile(t, "part.3mf", zipOf([["3D/3dmodel.model", xml]]), "Nylon PAC (MJF)");
+  assert.deepEqual((await check(model)).problems, []);
+  const textured = model.replace(/<m:colorgroup.*<\/m:colorgroup>/, '<m:texture2d id="3" path="/3D/red.png" contenttype="image/png"/><m:texture2dgroup id="2" texid="3"><m:tex2coord u="0" v="0"/></m:texture2dgroup>');
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+  assert.deepEqual((await checkFile(t, "part.3mf", zipOf([["3D/3dmodel.model", textured], ["3D/red.png", png]]), "PAC")).problems, []);
+  assert.deepEqual((await check(textured)).problems, ["Nylon PAC needs a color 3MF. Assign colors to the model and export the part again."]);
+  assert.deepEqual((await check(model.replace('pid="2"', 'pid="9"'))).problems, ["Nylon PAC needs a color 3MF. Assign colors to the model and export the part again."]);
+});
 
 async function problems(t, name, bytes) {
   const check = await checkFile(t, name, bytes);

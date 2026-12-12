@@ -1,6 +1,12 @@
 import { extname } from "node:path";
 
 const MEDIA_TYPES: Record<string, string> = {
+  ".obj": "model/obj",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gtp": "text/plain",
+  ".gbp": "text/plain",
+  ".hex": "text/plain",
   ".stl": "model/stl",
   ".3mf": "model/3mf",
   ".step": "model/step",

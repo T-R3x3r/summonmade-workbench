@@ -20,7 +20,7 @@ export interface AssemblyRow {
 export interface FileCheck {
   /** False blocks an order. */
   ok: boolean;
-  kind: "mesh" | "gerber" | "bom" | "placement" | "step" | "dxf" | "pdf";
+  kind: "mesh" | "gerber" | "bom" | "placement" | "step" | "dxf" | "pdf" | "image" | "paste" | "firmware";
   format: string;
   summary: string;
   problems: string[];
@@ -30,6 +30,7 @@ export interface FileCheck {
   sizeMm?: number[];
   volumeCm3?: number;
   triangles?: number;
+  color?: boolean;
   closed?: boolean;
   parts?: number;
   units?: string;

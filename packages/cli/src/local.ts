@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { checkFile } from "@summonmade/workbench-core/checks";
+import { checkFile, reviewPrint } from "@summonmade/workbench-core/checks";
 import { reviewAssembly } from "@summonmade/workbench-core/checks/csv";
 import { finishOfKicad, KICAD_RULES_MARK, kicadRules } from "@summonmade/workbench-core/checks/kicad-rules";
 import type { FileCheck } from "@summonmade/workbench-core/checks/types";
@@ -14,7 +14,7 @@ const SKIP_FOLDERS = new Set(["node_modules", ".git", "dist", "build", ".cache",
 export interface DesignFile {
   path: string;
   name: string;
-  kind: "mesh" | "step" | "dxf" | "gerber" | "bom" | "pdf" | "kicad-board" | "kicad-schematic" | "board";
+  kind: "mesh" | "step" | "dxf" | "gerber" | "bom" | "pdf" | "image" | "paste" | "firmware" | "kicad-board" | "kicad-schematic" | "board";
   bytes: number;
 }
 
@@ -22,7 +22,10 @@ function kindOf(name: string): DesignFile["kind"] | undefined {
   const lower = name.toLowerCase();
   if (lower.endsWith(".board.json") || lower.endsWith(".circuit.json")) return "board";
   const ext = extname(lower);
-  if (ext === ".stl" || ext === ".3mf") return "mesh";
+  if ([".gtp", ".gbp"].includes(ext)) return "paste";
+  if ([".bin", ".hex"].includes(ext)) return "firmware";
+  if ([".png", ".jpg", ".jpeg"].includes(ext)) return "image";
+  if (ext === ".obj" || ext === ".stl" || ext === ".3mf") return "mesh";
   if (ext === ".step" || ext === ".stp") return "step";
   if (ext === ".dxf") return "dxf";
   if (ext === ".zip") return "gerber";
@@ -73,16 +76,17 @@ export function designFiles(folder: string): DesignFile[] {
   return found;
 }
 
-export async function checkPaths(paths: string[]): Promise<{ path: string; check: FileCheck }[]> {
+export async function checkPaths(paths: string[], material?: string): Promise<{ path: string; check: FileCheck }[]> {
   const files: string[] = [];
   for (const path of paths) {
     if (!existsSync(path)) throw new Error(`${path} does not exist.`);
     if (statSync(path).isDirectory())
-      files.push(...designFiles(path).filter((f) => ["mesh", "step", "dxf", "gerber", "bom", "pdf"].includes(f.kind)).map((f) => join(path, f.path)));
+      files.push(...designFiles(path).filter((f) => ["mesh", "step", "dxf", "gerber", "bom", "pdf", "paste", "firmware", "image"].includes(f.kind)).map((f) => join(path, f.path)));
     else files.push(path);
   }
   const out: { path: string; check: FileCheck }[] = [];
   for (const file of files) out.push({ path: file.split(sep).join("/"), check: await checkFile(basename(file), readDesignFile(file)) });
+  if (material) for (const { check } of out) reviewPrint(check, material);
   reviewAssembly(out.map(f => f.check));
   return out;
 }
