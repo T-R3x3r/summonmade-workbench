@@ -2,76 +2,9 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { crc32, deflateRawSync } from "node:zlib";
-import { workspace } from "./helpers.mjs";
+import { workspace, zipOf } from "./helpers.mjs";
 
 const encode = (text) => Buffer.from(text);
-
-/** ZIP archives for malformed headers and compressed input. With `shared`, every entry points to the data of the first entry; `offsets` replaces the local-header offsets. */
-function zipOf(files, options = {}) {
-  const parts = [];
-  const compressed = [];
-  const central = [];
-  const offsets = [];
-  let at = 0;
-  const header = (size, fill) => {
-    const bytes = new Uint8Array(size);
-    fill(new DataView(bytes.buffer));
-    return bytes;
-  };
-  files.forEach(([name, text], i) => {
-    if (options.shared && i > 0) {
-      offsets.push(offsets[0]);
-      return;
-    }
-    const nameBytes = encode(name);
-    const data = deflateRawSync(text);
-    compressed.push(data.length);
-    offsets.push(at);
-    parts.push(
-      header(30, (v) => {
-        v.setUint32(0, 0x04034b50, true);
-        v.setUint16(4, 20, true);
-        v.setUint16(8, 8, true);
-        v.setUint32(14, crc32(text), true);
-        v.setUint32(18, data.length, true);
-        v.setUint32(22, Buffer.byteLength(text), true);
-        v.setUint16(26, nameBytes.length, true);
-      }),
-      nameBytes,
-      data,
-    );
-    at += 30 + nameBytes.length + data.length;
-  });
-  const directory = at;
-  files.forEach(([name, text], i) => {
-    const nameBytes = encode(name);
-    const source = options.shared ? files[0][1] : text;
-    central.push(
-      header(46, (v) => {
-        v.setUint32(0, 0x02014b50, true);
-        v.setUint16(4, 20, true);
-        v.setUint16(6, 20, true);
-        v.setUint16(10, 8, true);
-        v.setUint32(16, crc32(source), true);
-        v.setUint32(20, compressed[options.shared ? 0 : i], true);
-        v.setUint32(24, Buffer.byteLength(source), true);
-        v.setUint16(28, nameBytes.length, true);
-        v.setUint32(42, options.offsets?.[i] ?? offsets[i], true);
-      }),
-      nameBytes,
-    );
-    at += 46 + nameBytes.length;
-  });
-  const end = header(22, (v) => {
-    v.setUint32(0, 0x06054b50, true);
-    v.setUint16(8, files.length, true);
-    v.setUint16(10, files.length, true);
-    v.setUint32(12, at - directory, true);
-    v.setUint32(16, directory, true);
-  });
-  return Buffer.concat([...parts, ...central, end]);
-}
 
 const outline = "%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.1*%\nD10*\nX0Y0D02*\nX50000000Y0D01*\nX50000000Y30000000D01*\nX0Y30000000D01*\nX0Y0D01*\nM02*\n";
 

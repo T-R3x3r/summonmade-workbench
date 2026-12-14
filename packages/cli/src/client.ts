@@ -70,7 +70,8 @@ export class Client {
     const url = new URL(path, `${this.url}/`);
     if (url.origin !== new URL(this.url).origin) throw new ApiError(`${path} is not on ${this.url}. Give a path such as /api/v1/orders.`, 0);
     for (const [key, value] of Object.entries(input.query ?? {}))
-      if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
+      for (const item of Array.isArray(value) ? value : [value])
+        if (item !== undefined && item !== null && item !== "") url.searchParams.append(key, String(item));
     const attempt = async (retry: boolean): Promise<Response> => {
       const headers = new Headers({ Accept: "application/json", "User-Agent": `summonmade-cli/${VERSION}` });
       if (this.options.agent) headers.set("Summonmade-Agent", this.options.agent);

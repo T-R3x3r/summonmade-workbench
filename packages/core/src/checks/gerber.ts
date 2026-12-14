@@ -180,26 +180,30 @@ export function classify(name: string): Layer | null {
 
 export async function checkGerberZip(bytes: Uint8Array): Promise<FileCheck> {
   try {
-    return await readGerberZip(bytes);
+    return (await readGerberZip(bytes, zipEntries(bytes))) ?? fail("The zip has no Gerber layers. Put the Gerber and drill files of one board in the zip, as your design program exports them.");
+  } catch (error) {
+    if (error instanceof ZipError) return fail(error.message);
+    throw error;
+  }
+}
+
+export async function readGerberZip(bytes: Uint8Array, entries: ZipEntry[]): Promise<FileCheck | undefined> {
+  try {
+    return await checkLayers(bytes, entries);
   } catch (error) {
     if (error instanceof ZipError || error instanceof GerberError) return fail(error.message);
     throw error;
   }
 }
 
-async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
-  let entries: ZipEntry[];
-  try {
-    entries = zipEntries(bytes);
-  } catch (error) {
-    return fail(error instanceof ZipError ? error.message : "The file is not a zip archive.");
-  }
+async function checkLayers(bytes: Uint8Array, entries: ZipEntry[]): Promise<FileCheck | undefined> {
   const budget = unpackBudget();
   const decoder = new TextDecoder();
   const found = new Map<ZipEntry, Layer>();
   const unknown: string[] = [];
   for (const entry of entries) {
     if (/(^|\/)(__macosx|\.ds_store)/i.test(entry.name)) continue;
+    if (/\.(pdf|dwg|dxf|step|stp|png|jpe?g)$/i.test(entry.name)) continue;
     let layer = classify(entry.name);
     if (!layer && /\.(gbr|ger|gbx|art|pho)$/i.test(entry.name)) {
       const head = decoder.decode(await zipReadStart(bytes, entry, 4096, budget));
@@ -208,6 +212,7 @@ async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
     if (layer) found.set(entry, layer);
     else if (!ignored.test(entry.name.toLowerCase())) unknown.push(baseName(entry.name));
   }
+  if (!found.size) return;
   const layers = [...found.values()];
   const inner = [...found.entries()].filter(([, l]) => l === "inner-copper").length;
   const copperLayers = (layers.includes("top-copper") ? 1 : 0) + (layers.includes("bottom-copper") ? 1 : 0) + inner;
@@ -220,8 +225,6 @@ async function readGerberZip(bytes: Uint8Array): Promise<FileCheck> {
   ];
   const problems: string[] = [];
   const warnings: string[] = [];
-  if (!found.size)
-    return fail("The zip has no Gerber layers. Put the Gerber and drill files of one board in the zip, as your design program exports them.");
   if (!copperLayers) problems.push("The zip has no copper layer. Export the copper layers with the other Gerber files.");
   else if (copperLayers > 1 && copperLayers % 2)
     problems.push(`The zip has ${copperLayers} copper layers. A board has 1, 2, 4, 6 or more copper layers in pairs; check the export.`);

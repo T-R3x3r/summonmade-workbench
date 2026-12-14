@@ -8,7 +8,7 @@ These tools work on files on your computer and need no account.
 
 | Tool | What it does |
 | --- | --- |
-| `list_design_files` | Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DWG, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files. |
+| `list_design_files` | Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DWG, DXF, ZIP and RAR archives, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files. |
 | `check_files` | Checks files on this computer against the standard factory profile, with the same checks that an upload to an order gets: closed meshes and size limits, STEP units and parts, DWG headers, DXF outlines, Gerber layers and drills, BOM and placement columns. A folder checks every design file in the folder. |
 | `profile_rules` | Shows the manufacturing rules of the standard factory profile, such as the minimum track width of a board or the largest 3D print. Words filter the rules by id or title. |
 | `check_board_file` | Checks a circuit board file (KiCad .kicad_pcb, .board.json or Circuit JSON) against the standard factory profile: clearances, track widths, drills, copper to the edge, silkscreen and more. |
@@ -45,13 +45,23 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | `delete_file` | Remove a file from a draft order. |
 | `submit_order` | Send a draft order with the files to the quote. |
 | `pay_order` | Confirm a quoted order and get the secure payment page. |
-| `cancel_order` | Cancel an order before payment. |
+| `cancel_order` | Cancel an order before production starts. |
 | `post_message` | Write a message on an order: a question, or the answer to a question from Summonmade. |
 | `get_instructions` | Read the assembly guide of an order. |
 | `set_instructions` | Write the assembly guide of an order, in Markdown. An empty guide removes it. |
 | `search_electronic_parts` | Search electronic parts by value, package, type or manufacturer part number. No sign-in needed. |
 | `get_electronic_part` | Look up stock and USD prices by manufacturer part number. No sign-in needed. |
 | `check_bom` | Check stock and estimate parts and setup fees in USD for basic PCB assembly. |
+| `prepare_layout` | Check a PCB layout or modification brief and look up the design rate per pad. |
+| `filter_catalog_series` | Narrow a mechanical part series by attribute names and parameter values. |
+| `preview_parts_inquiry` | Check a loose parts quote request and calculate the target parts subtotal. Nothing is sent to the factory. |
+| `find_part_alternatives` | Find the factory’s suggested alternatives for a loose electronic part. Check ratings, pinout and package before substituting. |
+| `check_consignment` | Check whether the factory accepts your electronic parts for assembly. |
+| `check_loose_parts` | Check loose electronic parts by manufacturer part number and quantity. |
+| `check_loose_parts_file` | Check a loose parts BOM from CSV, XLS or XLSX. |
+| `search_global_parts` | Find global sourcing offers for assembly by exact manufacturer part number. |
+| `answer_review` | Answer a factory question, confirm a production file or accept a revised total. |
+| `reorder_order` | Copy a delivered order into a draft. |
 | `list_designs` | List the designs in your account, the most recently changed first. |
 | `create_design` | Start a design: one product, such as a mug or a lamp. Then add the parts. |
 | `get_design` | Read a design: its parts with their scripts and meshes, the checks, the assembly guide, the activity and the orders. |
@@ -61,7 +71,7 @@ One tool for each operation of the summonmade.com API. They use the sign-in of t
 | `remove_part` | Remove a part from a design. Undo brings the part back. |
 | `undo_design` | Take back the last change of a design. |
 | `redo_design` | Make again the last change that undo took back. |
-| `order_design` | Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one parcel. |
+| `order_design` | Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one delivery address. |
 | `get_part_mesh` | Download the mesh of a part as binary STL, in millimeters, in the part's own coordinates. |
 | `get_part_picture` | Get a picture of one part, 640 × 640 PNG, in the isometric view of the Summonmade drawings. |
 | `get_design_picture` | Get a picture of the assembled design, 640 × 640 PNG, in the isometric view of the Summonmade drawings. |

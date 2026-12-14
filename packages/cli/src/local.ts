@@ -14,7 +14,7 @@ const SKIP_FOLDERS = new Set(["node_modules", ".git", "dist", "build", ".cache",
 export interface DesignFile {
   path: string;
   name: string;
-  kind: "mesh" | "step" | "dwg" | "dxf" | "gerber" | "bom" | "pdf" | "image" | "paste" | "firmware" | "kicad-board" | "kicad-schematic" | "board";
+  kind: "mesh" | "step" | "dwg" | "dxf" | "archive" | "bom" | "pdf" | "image" | "paste" | "firmware" | "kicad-board" | "kicad-schematic" | "board";
   bytes: number;
 }
 
@@ -29,7 +29,7 @@ function kindOf(name: string): DesignFile["kind"] | undefined {
   if (ext === ".step" || ext === ".stp") return "step";
   if (ext === ".dwg") return "dwg";
   if (ext === ".dxf") return "dxf";
-  if (ext === ".zip") return "gerber";
+  if (ext === ".zip" || ext === ".rar") return "archive";
   if ([".csv", ".tsv", ".xls", ".xlsx"].includes(ext)) return "bom";
   if (ext === ".pdf") return "pdf";
   if (ext === ".kicad_pcb") return "kicad-board";
@@ -82,7 +82,7 @@ export async function checkPaths(paths: string[], material?: string, process?: s
   for (const path of paths) {
     if (!existsSync(path)) throw new Error(`${path} does not exist.`);
     if (statSync(path).isDirectory())
-      files.push(...designFiles(path).filter((f) => ["mesh", "step", "dwg", "dxf", "gerber", "bom", "pdf", "paste", "firmware", "image"].includes(f.kind)).map((f) => join(path, f.path)));
+      files.push(...designFiles(path).filter((f) => ["mesh", "step", "dwg", "dxf", "archive", "bom", "pdf", "paste", "firmware", "image"].includes(f.kind)).map((f) => join(path, f.path)));
     else files.push(path);
   }
   const out: { path: string; check: FileCheck }[] = [];

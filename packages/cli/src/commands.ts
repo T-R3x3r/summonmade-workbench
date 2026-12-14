@@ -201,15 +201,46 @@ apiCommand(["catalog", "options"], "Orders", "getCatalogOptions", ["process"]);
 apiCommand(["catalog", "search"], "Orders", "searchCatalogParts", ["q:query"]);
 apiCommand(["catalog", "part"], "Orders", "getCatalogPart", ["number"]);
 apiCommand(["catalog", "import"], "Orders", "importCatalogBom");
+apiCommand(["catalog", "series"], "Orders", "filterCatalogSeries", ["number"]);
+apiCommand(["catalog", "layout"], "Orders", "prepareLayout");
 apiCommand(["components", "search"], "Orders", "searchElectronicParts", ["q:query"]);
 apiCommand(["components", "part"], "Orders", "getElectronicPart", ["mpn"]);
 apiCommand(["components", "bom"], "Orders", "checkBom");
+apiCommand(["components", "check"], "Orders", "checkLooseParts");
+apiCommand(["components", "alternatives"], "Orders", "findPartAlternatives", ["mpn"]);
+apiCommand(["components", "consignment"], "Orders", "checkConsignment", ["mpn"]);
+apiCommand(["components", "global"], "Orders", "searchGlobalParts", ["mpn"]);
+apiCommand(["components", "inquiry"], "Orders", "previewPartsInquiry", ["mpn"]);
+add({
+  words: ["components", "check-file"],
+  group: "Orders",
+  summary: "Check a loose parts BOM from a CSV, XLS or XLSX file.",
+  usage: "<file>",
+  operations: ["checkLoosePartsFile"],
+  flags: [
+    ["--ship-country <code>", "Required. The ISO country code of the delivery address, such as DE, GB or US."],
+    ["--page <number>", "The page of the result."],
+  ],
+  async run(ctx) {
+    const [path] = ctx.values;
+    const shipCountry = flag(ctx.args, "ship-country");
+    if (!path || !shipCountry) throw new UsageError("Name the file and the country: summonmade components check-file <file> --ship-country DE.");
+    const result = await ctx.client().call(operation("checkLoosePartsFile"), {
+      query: { shipCountry, page: flag(ctx.args, "page") },
+      bytes: readDesignFile(path),
+      contentType: "application/octet-stream",
+    });
+    ctx.result(result);
+  },
+});
 apiCommand(["orders", "list"], "Orders", "listOrders", [], views.orders);
 apiCommand(["orders", "create"], "Orders", "createOrder", [], views.order);
 apiCommand(["orders", "get"], "Orders", "getOrder", ["id:order"], views.orderDetail);
 apiCommand(["orders", "update"], "Orders", "updateOrder", ["id:order"], views.order);
 apiCommand(["orders", "submit"], "Orders", "submitOrder", ["id:order"], views.order);
 apiCommand(["orders", "cancel"], "Orders", "cancelOrder", ["id:order"], views.order);
+apiCommand(["orders", "review"], "Orders", "answerReview", ["id:order"]);
+apiCommand(["orders", "reorder"], "Orders", "reorderOrder", ["id:order"], views.order);
 apiCommand(["orders", "message"], "Orders", "postMessage", ["id:order", "text"], views.order);
 apiCommand(["guide", "get"], "Orders", "getInstructions", ["id:order"], views.instructions);
 apiCommand(["guide", "set"], "Orders", "setInstructions", ["id:order", "markdown:@file.md"], views.order, "Write the assembly guide of an order from a Markdown file (@guide.md, or - for standard input).");
@@ -431,7 +462,7 @@ add({
 add({
   words: ["check"],
   group: "Local",
-  summary: "Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DWG, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
+  summary: "Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DWG, DXF, Gerber ZIP, ZIP and RAR archives, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.",
   usage: "<file|folder...>",
   flags: [
     ["--process <id>", "Check model sizes for cnc, sheet-metal or 3d-print."],

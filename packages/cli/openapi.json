@@ -403,6 +403,223 @@
             }
           },
           {
+            "name": "layers",
+            "in": "query",
+            "required": false,
+            "description": "For pcb or pcb-assembly, give layers and material to list laminates and stackups.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "For pcb or pcb-assembly, give layers and material to list laminates and stackups.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            }
+          },
+          {
+            "name": "thicknessMm",
+            "in": "query",
+            "required": false,
+            "description": "Board thickness for the laminate and stackup lists.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Board thickness for the laminate and stackup lists.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4.5
+            }
+          },
+          {
+            "name": "copperOz",
+            "in": "query",
+            "required": false,
+            "description": "Outer copper weight for the laminate and stackup lists.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Outer copper weight for the laminate and stackup lists.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "innerCopperOz",
+            "in": "query",
+            "required": false,
+            "description": "Inner copper weight for the stackup list.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Inner copper weight for the stackup list.",
+              "type": "number"
+            }
+          },
+          {
+            "name": "productType",
+            "in": "query",
+            "required": false,
+            "description": "The use of the board: consumer (industrial and consumer electronics, standard), aerospace or medical. Aerospace and medical add inspections.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The use of the board: consumer (industrial and consumer electronics, standard), aerospace or medical. Aerospace and medical add inspections.",
+              "type": "string",
+              "enum": [
+                "consumer",
+                "aerospace",
+                "medical"
+              ]
+            }
+          },
+          {
+            "name": "appearanceQuality",
+            "in": "query",
+            "required": false,
+            "description": "The appearance standard: IPC Class 2 (standard) or superb quality.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The appearance standard: IPC Class 2 (standard) or superb quality.",
+              "type": "string",
+              "enum": [
+                "ipc-class-2",
+                "superb"
+              ]
+            }
+          },
+          {
+            "name": "electricalTest",
+            "in": "query",
+            "required": false,
+            "description": "The electrical test. One-layer FR-4 defaults to none. Two-layer FR-4 defaults to full for samples and random for batches. Eligible FR-4 and HDI batches can use a dedicated fixture kept at the factory for 12 months. Aluminium and copper core also take random or none.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The electrical test. One-layer FR-4 defaults to none. Two-layer FR-4 defaults to full for samples and random for batches. Eligible FR-4 and HDI batches can use a dedicated fixture kept at the factory for 12 months. Aluminium and copper core also take random or none.",
+              "type": "string",
+              "enum": [
+                "full",
+                "random",
+                "none",
+                "fixture"
+              ]
+            }
+          },
+          {
+            "name": "maskColor",
+            "in": "query",
+            "required": false,
+            "description": "The solder mask color (green is standard). A flex board takes yellow, black or white as the coverlay color; an aluminium or copper core board takes white or black.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "The solder mask color (green is standard). A flex board takes yellow, black or white as the coverlay color; an aluminium or copper core board takes white or black.",
+              "type": "string",
+              "enum": [
+                "green",
+                "purple",
+                "red",
+                "yellow",
+                "blue",
+                "white",
+                "black"
+              ]
+            }
+          },
+          {
+            "name": "minViaHoleMm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "number"
+            }
+          },
+          {
+            "name": "edgePlating",
+            "in": "query",
+            "required": false,
+            "description": "Whether to plate the board edges.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Whether to plate the board edges.",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "pressFitHoles",
+            "in": "query",
+            "required": false,
+            "description": "Whether to add press-fit holes.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Whether to add press-fit holes.",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "required": false,
+            "description": "Board or panel quantity for the inspection report choices. The quote checks the final production count and size.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Board or panel quantity for the inspection report choices. The quote checks the final production count and size.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 70000
+            }
+          },
+          {
+            "name": "finish",
+            "in": "query",
+            "required": false,
+            "description": "Board finish for the laminate list.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Board finish for the laminate list.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "inspectionReport",
+            "in": "query",
+            "required": false,
+            "description": "Repeat this parameter for each Inspection Report choice from boardServices.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Repeat this parameter for each Inspection Report choice from boardServices.",
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            }
+          },
+          {
+            "name": "buildTime",
+            "in": "query",
+            "required": false,
+            "description": "Boards, CNC and 3D printing: the production time of the factory, economy (the slowest), standard (standard) or fast (the fastest). A faster production costs more.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Boards, CNC and 3D printing: the production time of the factory, economy (the slowest), standard (standard) or fast (the fastest). A faster production costs more.",
+              "type": "string",
+              "enum": [
+                "economy",
+                "standard",
+                "fast"
+              ]
+            }
+          },
+          {
             "name": "material",
             "in": "query",
             "required": false,
@@ -823,7 +1040,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           },
@@ -901,7 +1118,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -957,7 +1174,7 @@
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -1091,8 +1308,8 @@
     "/api/v1/orders/{id}/cancel": {
       "post": {
         "operationId": "cancelOrder",
-        "summary": "Cancel an order before payment.",
-        "description": "A paid order can only be cancelled by Summonmade; write a message on the order instead.",
+        "summary": "Cancel an order before production starts.",
+        "description": "For a paid order, Summonmade checks cancellation with the factory and refunds the remaining payment. Once production starts, the order cannot be cancelled.",
         "tags": [
           "orders"
         ],
@@ -1479,6 +1696,557 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ComponentReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/layout": {
+      "post": {
+        "operationId": "prepareLayout",
+        "summary": "Check a PCB layout or modification brief and look up the design rate per pad.",
+        "description": "Give file names and byte counts. Files stay on your computer. The factory stores design files offline. This check sends no files, creates no order and requests no engineering review. The rate excludes minimum charges, fees and taxes.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutPreparation"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/series/filter": {
+      "post": {
+        "operationId": "filterCatalogSeries",
+        "summary": "Narrow a mechanical part series by attribute names and parameter values.",
+        "description": "Use active English choices from attributes and codes or dimensions from params. Check the updated choices after each selection.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeriesFilters"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/loose-parts/inquiry": {
+      "post": {
+        "operationId": "previewPartsInquiry",
+        "summary": "Check a loose parts quote request and calculate the target parts subtotal. Nothing is sent to the factory.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoosePartsInquiry"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartsInquiryPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/loose-parts/alternatives": {
+      "get": {
+        "operationId": "findPartAlternatives",
+        "security": [],
+        "summary": "Find the factory’s suggested alternatives for a loose electronic part. Check ratings, pinout and package before substituting.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "mpn",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "manufacturer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "package",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoosePartAlternatives"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/consignment": {
+      "get": {
+        "operationId": "checkConsignment",
+        "summary": "Check whether the factory accepts your electronic parts for assembly.",
+        "description": "Search by exact manufacturer part number. Check minimum assembly quantities and spare parts for attrition. Do not send parts until the factory accepts a shipment.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "mpn",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsignmentParts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/loose-parts": {
+      "post": {
+        "operationId": "checkLooseParts",
+        "summary": "Check loose electronic parts by manufacturer part number and quantity.",
+        "description": "Give one line or a BOM. Price breaks apply per line. Stock covers all lines together. USD estimates exclude delivery, tax and service fees. Checkout and backorders are unavailable.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoosePartsBom"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoosePartsReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/loose-parts/file": {
+      "post": {
+        "operationId": "checkLoosePartsFile",
+        "summary": "Check a loose parts BOM from CSV, XLS or XLSX.",
+        "description": "Send a file smaller than 4 MiB with up to 800 rows. Give MPN and Quantity. Optional columns are Manufacturer, Package and Packaging.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "shipCountry",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "enum": [
+                "AT",
+                "BE",
+                "BG",
+                "CY",
+                "CZ",
+                "DE",
+                "DK",
+                "EE",
+                "ES",
+                "FI",
+                "FR",
+                "GR",
+                "HR",
+                "HU",
+                "IE",
+                "IT",
+                "LT",
+                "LU",
+                "LV",
+                "MT",
+                "NL",
+                "PL",
+                "PT",
+                "RO",
+                "SE",
+                "SI",
+                "SK",
+                "US",
+                "GB"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page of 25 distinct part numbers. Start at 1.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "description": "Page of 25 distinct part numbers. Start at 1.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoosePartsReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/global-parts": {
+      "get": {
+        "operationId": "searchGlobalParts",
+        "security": [],
+        "summary": "Find global sourcing offers for assembly by exact manufacturer part number.",
+        "description": "Check minimum quantities, stock, packaging, lead times and USD price breaks. Offers do not reserve parts.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "mpn",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GlobalParts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/review": {
+      "post": {
+        "operationId": "answerReview",
+        "summary": "Answer a factory question, confirm a production file or accept a revised total.",
+        "description": "Use the current factoryReview ID. Check the production file or the revised quote before confirming. Open the returned URL to pay an increase. A decrease goes back to the original payment.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Why the request failed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/orders/{id}/reorder": {
+      "post": {
+        "operationId": "reorderOrder",
+        "summary": "Copy a delivered order into a draft.",
+        "description": "The draft has the same parts, options and files. Check the draft and submit for a fresh quote before payment.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The order's ID.",
+            "schema": {
+              "$schema": "https://json-schema.org/draft/2020-12/schema",
+              "type": "string",
+              "pattern": "^SM-[2-9A-HJ-NP-Z]{8}$",
+              "description": "The order's ID."
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
                 }
               }
             }
@@ -1993,7 +2761,7 @@
     "/api/v1/designs/{id}/order": {
       "post": {
         "operationId": "orderDesign",
-        "summary": "Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one parcel.",
+        "summary": "Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one delivery address.",
         "description": "Each order has the part's process, material, finish and quantity (times the number of products), the part's STL file, and for a sheet-metal part made with sheet() the DXF of its flat pattern with the holes and cut-outs. A circuit board made with setBoard gets its Gerber and drill files in a zip, and for assembly its BOM and pick-and-place list; the order notes carry the board options. The quote engine runs at once; get_order shows each price. A failed check blocks the order.",
         "tags": [
           "designs"
@@ -3037,6 +3805,161 @@
       "BoardBuild": {
         "type": "object",
         "properties": {
+          "backdrillDrawings": {
+            "description": "Pictures of the back drill positions, as the factory asks.",
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                },
+                {
+                  "pattern": "\\.(png|jpe?g)$"
+                }
+              ],
+              "description": "The file name, which is also its address in the order."
+            }
+          },
+          "blindSlots": {
+            "description": "Up to three blind slots. Give a drawing and instructions for each recess.",
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "bottom"
+                  ],
+                  "description": "The side of the board with the recess."
+                },
+                "plated": {
+                  "type": "boolean",
+                  "description": "Plate the recess with copper."
+                },
+                "depthMm": {
+                  "type": "number",
+                  "minimum": 0.2,
+                  "multipleOf": 0.1,
+                  "description": "Depth in steps of 0.1 mm. Leave at least 0.2 mm of board below the recess."
+                },
+                "drawing": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                    },
+                    {
+                      "pattern": "\\.(png|jpe?g)$"
+                    }
+                  ],
+                  "description": "The PNG or JPEG drawing of this recess in the board files."
+                },
+                "remark": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Instructions for this recess, up to 200 characters."
+                }
+              },
+              "required": [
+                "side",
+                "plated",
+                "depthMm",
+                "drawing",
+                "remark"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "countersink": {
+            "description": "Countersunk holes with drawings, angle, side, plating and diameters.",
+            "type": "object",
+            "properties": {
+              "drawings": {
+                "minItems": 1,
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "allOf": [
+                    {
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                    },
+                    {
+                      "pattern": "\\.(png|jpe?g)$"
+                    }
+                  ],
+                  "description": "The file name, which is also its address in the order."
+                }
+              },
+              "angle": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 90
+                  },
+                  {
+                    "type": "number",
+                    "const": 135
+                  }
+                ]
+              },
+              "side": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom"
+                ]
+              },
+              "plated": {
+                "type": "boolean"
+              },
+              "majorMm": {
+                "type": "number",
+                "minimum": 0.5,
+                "maximum": 6.4
+              },
+              "holeMm": {
+                "type": "number",
+                "minimum": 0.3
+              }
+            },
+            "required": [
+              "drawings",
+              "angle",
+              "side",
+              "plated",
+              "majorMm",
+              "holeMm"
+            ],
+            "additionalProperties": false
+          },
+          "stiffeners": {
+            "description": "Flex stiffeners to combine, as the drawing shows.",
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "polyimide",
+                "fr4",
+                "steel",
+                "3m-tape"
+              ]
+            }
+          },
+          "edgeGrinding": {
+            "description": "Ask the factory to grind the board edges.",
+            "type": "boolean"
+          },
           "maskColor": {
             "description": "The solder mask color (green is standard). A flex board takes yellow, black or white as the coverlay color; an aluminium or copper core board takes white or black.",
             "type": "string",
@@ -3071,13 +3994,13 @@
             "maximum": 5
           },
           "innerCopperOz": {
-            "description": "Boards of 4 or more layers: the copper weight of the inner layers in ounces, 0.5 (standard), 1 or 2.",
+            "description": "Boards of 4 or more layers: the copper weight of the inner layers in ounces, 0.5 (standard), 1 or 2. Flex boards of 4 layers: 0.33 (standard) or 0.5.",
             "type": "number",
-            "minimum": 0.5,
+            "minimum": 0.33,
             "maximum": 2
           },
           "viaCovering": {
-            "description": "How the vias are covered: tented (standard for 1 and 2 layers), untented, plugged (standard from 4 layers), epoxy-filled (filled and capped) or copper-paste-filled.",
+            "description": "How the vias are covered: tented (standard for 1 and 2 layers), untented, plugged (standard at 4 layers), epoxy-filled (filled and capped, standard from 6 layers) or copper-paste-filled.",
             "type": "string",
             "enum": [
               "tented",
@@ -3230,7 +4153,7 @@
             ]
           },
           "markOnPcb": {
-            "description": "Remove the mark (standard), request the order number or print a serial barcode. The standard barcode is an 8 mm QR code starting at 0001.",
+            "description": "Remove the mark (standard) or print a serial barcode. The standard barcode is an 8 mm QR code starting at 0001.",
             "oneOf": [
               {
                 "type": "object",
@@ -3238,27 +4161,6 @@
                   "kind": {
                     "type": "string",
                     "const": "remove"
-                  }
-                },
-                "required": [
-                  "kind"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "order-number"
-                  },
-                  "position": {
-                    "description": "For specified, show the position in the Gerber files.",
-                    "type": "string",
-                    "enum": [
-                      "any",
-                      "specified"
-                    ]
                   }
                 },
                 "required": [
@@ -3340,12 +4242,13 @@
             "maxLength": 200
           },
           "electricalTest": {
-            "description": "The electrical test: full flying probe test (standard). Aluminium and copper core boards also take random or none.",
+            "description": "The electrical test. One-layer FR-4 defaults to none. Two-layer FR-4 defaults to full for samples and random for batches. Eligible FR-4 and HDI batches can use a dedicated fixture kept at the factory for 12 months. Aluminium and copper core also take random or none.",
             "type": "string",
             "enum": [
               "full",
               "random",
-              "none"
+              "none",
+              "fixture"
             ]
           },
           "goldFingers": {
@@ -3430,21 +4333,10 @@
             ]
           },
           "designs": {
-            "description": "The number of different designs in the Gerber file (a panel by the customer). Standard: 1.",
+            "description": "The number of different designs in a customer panel. From 1 to 50. The default is 1.",
             "type": "integer",
             "minimum": 1,
-            "maximum": 20
-          },
-          "stiffener": {
-            "description": "Flex boards: the stiffener, none (standard), polyimide, fr4, steel or 3m-tape. Give the stiffener thickness in services, for example {\"FR4 Thickness\": \"0.2mm\"}.",
-            "type": "string",
-            "enum": [
-              "none",
-              "polyimide",
-              "fr4",
-              "steel",
-              "3m-tape"
-            ]
+            "maximum": 50
           },
           "hdiStructure": {
             "description": "HDI boards: the structure, 1-step (1, standard), 2-step (2) or 3-step (3).",
@@ -3453,15 +4345,30 @@
             "maximum": 3
           },
           "services": {
-            "description": "Any other option of the factory's board form, by the option name and the name of the choice, as GET /api/v1/catalog/options?process=pcb lists them for the material, for example {\"Inspection Report\": \"Final Inspection Report\", \"Coverlay Thickness\": \"PI:25um/AD:25um\"}.",
+            "description": "Choose board services by name from GET /api/v1/catalog/options?process=pcb. Give an array for several choices where the service allows them, for example {\"Inspection Report\": [\"Final Inspection Report\", \"Electrical Test Report\"]}.",
             "type": "object",
             "propertyNames": {
               "type": "string",
               "maxLength": 80
             },
             "additionalProperties": {
-              "type": "string",
-              "maxLength": 120
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  }
+                }
+              ]
             }
           }
         },
@@ -3471,8 +4378,9 @@
         "type": "object",
         "properties": {
           "multipleDesigns": {
-            "description": "Put several board designs on the same stencil.",
-            "type": "boolean"
+            "description": "Several board designs on one stencil. With this choice the factory may change the layout and spacing of the patterns. Leave out to keep the patterns exactly as drawn.",
+            "type": "boolean",
+            "const": true
           },
           "ultrasonicAdhesive": {
             "description": "Use ultrasonic-resistant adhesive on a framed stencil.",
@@ -3650,6 +4558,38 @@
       "AssemblyBuild": {
         "type": "object",
         "properties": {
+          "remark": {
+            "description": "A remark to the factory about the assembly, up to 500 characters.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "remarkFiles": {
+            "description": "Attach up to three JPG, PNG, PDF, ZIP or RAR files to the assembly remark, up to 10 MB each.",
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                },
+                {
+                  "pattern": "\\.(jpg|png|pdf|zip|rar)$"
+                }
+              ],
+              "description": "The file name, which is also its address in the order."
+            }
+          },
+          "partsSelection": {
+            "description": "Choose the parts yourself (the default) or ask the factory to match the BOM, which the factory reviews before the price is final.",
+            "type": "string",
+            "enum": [
+              "customer",
+              "factory"
+            ]
+          },
           "stencilFile": {
             "description": "Full assembly: the name of a Gerber paste file (.gtp or .gbp) in the part files for a customer stencil.",
             "type": "string",
@@ -3717,7 +4657,7 @@
             ]
           },
           "boards": {
-            "description": "The number of boards that the factory makes, of which the part quantity gets parts; the rest come without parts. One of the board quantities of the factory: 5, 10, 15, 20, 25, 30, 40, 50, 75, 100 and up. Standard: the smallest board quantity that holds the part quantity. Basic assembly takes 2 boards or all boards of the set; for another quantity, the factory assembles all boards.",
+            "description": "The factory makes this many boards and assembles the requested quantity. The remaining boards come without parts. Counts depend on material, layer count and boards per panel. Omit for the smallest set that fits. Basic assembly takes 2 boards or all boards of the set.",
             "type": "integer",
             "minimum": 2,
             "maximum": 10000
@@ -3768,6 +4708,12 @@
       "PrintBuild": {
         "type": "object",
         "properties": {
+          "remark": {
+            "description": "Instructions for the factory about the print.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
           "finishes": {
             "description": "Finishing steps of the factory by name, each with its choice, as GET /api/v1/catalog/options?process=3d-print&material=<material> lists them for the color, for example {\"Spray Painting\": \"Matte, Black\"} or {\"Sanding\": \"General Sanding\"}. An empty choice takes the first choice. Up to 5 steps. They come on top of the finish of the part. A step that the factory requires for the color is always added.",
             "type": "object",
@@ -3815,7 +4761,7 @@
                       "type": "string",
                       "allOf": [
                         {
-                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                         },
                         {
                           "pattern": "\\.(png|jpe?g)$"
@@ -3839,9 +4785,17 @@
             "properties": {
               "size": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 40,
-                "description": "The brass insert, as the options list it for the material, for example \"M3*5.8*0.56\"."
+                "enum": [
+                  "M3*5.8*0.56",
+                  "M3*4*5",
+                  "M3*6.25",
+                  "M4*5*4",
+                  "M5*6*5",
+                  "DPLK-M3",
+                  "M4*5*8",
+                  "M3*4*3"
+                ],
+                "description": "The threaded brass insert size from the material options."
               },
               "count": {
                 "type": "integer",
@@ -3860,7 +4814,7 @@
             "type": "string",
             "allOf": [
               {
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
               },
               {
                 "pattern": "\\.(png|pdf)$"
@@ -3881,6 +4835,12 @@
       "CncBuild": {
         "type": "object",
         "properties": {
+          "remark": {
+            "description": "Instructions for the factory about the machined part.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
           "operation": {
             "description": "Assemblies and electrical discharge machining need review before pricing.",
             "type": "string",
@@ -3902,7 +4862,7 @@
                   "type": "string",
                   "allOf": [
                     {
-                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                     },
                     {
                       "pattern": "\\.ste?p$"
@@ -3914,10 +4874,10 @@
                   "type": "string",
                   "allOf": [
                     {
-                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                     },
                     {
-                      "pattern": "\\.(dwg|dxf|pdf)$"
+                      "pattern": "\\.(dwg|dxf|pdf|zip|rar)$"
                     }
                   ],
                   "description": "The file name, which is also its address in the order."
@@ -3931,7 +4891,7 @@
                     "type": "string",
                     "allOf": [
                       {
-                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                       },
                       {
                         "pattern": "\\.(dwg|dxf|pdf|jpe?g|png)$"
@@ -3945,7 +4905,7 @@
                   "type": "string",
                   "allOf": [
                     {
-                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                     },
                     {
                       "pattern": "\\.(dwg|dxf)$"
@@ -3969,7 +4929,7 @@
               "type": "string",
               "allOf": [
                 {
-                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
                 },
                 {
                   "pattern": "\\.(dwg|dxf|pdf|jpe?g|png)$"
@@ -3996,14 +4956,14 @@
             "type": "boolean"
           },
           "drawing": {
-            "description": "A PDF, DWG or DXF for one model, up to 20 MB. Show the tolerances, roughness and threads.",
+            "description": "A PDF, DWG, DXF, ZIP or RAR for one STEP model, up to 20 MB. Show the tolerances, roughness and threads.",
             "type": "string",
             "allOf": [
               {
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
               },
               {
-                "pattern": "\\.(dwg|dxf|pdf)$"
+                "pattern": "\\.(dwg|dxf|pdf|zip|rar)$"
               }
             ]
           },
@@ -4012,7 +4972,7 @@
             "type": "string",
             "allOf": [
               {
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
               },
               {
                 "pattern": "\\.(dwg|dxf)$"
@@ -4135,14 +5095,14 @@
             "type": "boolean"
           },
           "drawing": {
-            "description": "A PDF, DWG, DXF, JPG or PNG up to 20 MB showing threads, fasteners, assembly or welds.",
+            "description": "A PDF, DWG, DXF, JPG, PNG, ZIP or RAR up to 20 MB showing threads, fasteners, assembly or welds.",
             "type": "string",
             "allOf": [
               {
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
               },
               {
-                "pattern": "\\.(dwg|dxf|pdf|jpe?g|png)$"
+                "pattern": "\\.(dwg|dxf|pdf|jpe?g|png|zip|rar)$"
               }
             ]
           },
@@ -4151,7 +5111,7 @@
             "type": "string",
             "allOf": [
               {
-                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
               },
               {
                 "pattern": "\\.(dwg|dxf)$"
@@ -4164,6 +5124,76 @@
       "HeaterBuild": {
         "type": "object",
         "properties": {
+          "ntc": {
+            "description": "An NTC sensor and how the factory seals the sensor. Choose a heater model or give a manufacturer part number.",
+            "type": "object",
+            "properties": {
+              "model": {
+                "description": "A model from the heater parts library.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "mpn": {
+                "description": "A manufacturer part number from the factory's board parts library.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!C\\d+$).+$"
+              },
+              "sealing": {
+                "type": "string",
+                "enum": [
+                  "dot-adhesive",
+                  "pi-tape",
+                  "acetate-tape",
+                  "hot-press",
+                  "none"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "thermostat": {
+            "description": "A thermostat. Choose a heater model or give a manufacturer part number.",
+            "type": "object",
+            "properties": {
+              "model": {
+                "description": "A model from the heater parts library.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "mpn": {
+                "description": "A manufacturer part number from the factory's board parts library.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^(?!C\\d+$).+$"
+              }
+            },
+            "additionalProperties": false
+          },
+          "lengthInch": {
+            "description": "The heater length in inches. Give both dimensions in the same unit.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "widthInch": {
+            "description": "The heater width in inches. Give both dimensions in the same unit.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "confirmFile": {
+            "description": "Ask the factory for the production file to check before production starts.",
+            "type": "boolean"
+          },
+          "remark": {
+            "description": "Instructions for the factory about this heater.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
           "lengthMm": {
             "description": "The length of the heater in mm, up to 1200 (the long side). Without the size, the outline of the Gerber zip gives the size.",
             "type": "number",
@@ -4346,14 +5376,6 @@
             "description": "Tin on the solder pads; for a heater without lead wires.",
             "type": "boolean"
           },
-          "appearance": {
-            "description": "The appearance grade of the factory: superb (standard choice) or standard.",
-            "type": "string",
-            "enum": [
-              "superb",
-              "standard"
-            ]
-          },
           "fullTest": {
             "description": "A resistance test of every heater; standard is a sample test.",
             "type": "boolean"
@@ -4364,12 +5386,31 @@
       "PartOptions": {
         "type": "object",
         "properties": {
+          "productDescription": {
+            "description": "Choose the accurate customs description from the material options before payment. Include the HS code shown in the choice.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
           "catalog": {
             "description": "Catalog part specifications or a request for review.",
             "type": "object",
             "properties": {
               "parameters": {
                 "description": "Series parameter names and values from the catalog.",
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "attributes": {
+                "description": "Series attribute names and English choices from the catalog.",
                 "type": "object",
                 "propertyNames": {
                   "type": "string",
@@ -4395,28 +5436,290 @@
                 }
               },
               "request": {
-                "description": "Request a review. Give the specifications, use and finish in notes and upload drawings to the part.",
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "enclosure",
-                      "special-part",
-                      "cable-assembly"
-                    ]
+                "description": "Ask for a price with a bill of materials or the details of a custom part.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "bom": {
+                        "type": "string",
+                        "allOf": [
+                          {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                          },
+                          {
+                            "pattern": "\\.(xlsx?|csv)$"
+                          }
+                        ],
+                        "description": "A bill of materials under 2 MB uploaded to this part."
+                      }
+                    },
+                    "required": [
+                      "bom"
+                    ],
+                    "additionalProperties": false
                   },
-                  "notes": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 2000
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "enclosure",
+                          "special-part",
+                          "cable-assembly"
+                        ]
+                      },
+                      "customerPartNumber": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100,
+                        "description": "Your own part number."
+                      },
+                      "description": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "Describe the part, dimensions and finish. The part quantity sets the requested quantity."
+                      },
+                      "partNumber": {
+                        "description": "The catalog part number, when known.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "category": {
+                        "description": "Choose the most specific catalog category, for example Aluminum Box.",
+                        "type": "string",
+                        "enum": [
+                          "Linear Shafts",
+                          "Shaft Support",
+                          "Linear bearing",
+                          "Plain & Self-Lubricating Bushings",
+                          "Linear Guide",
+                          "Cross Roller Guides and Tables",
+                          "Ball Screw",
+                          "Ball Screw Support Assembly",
+                          "Lead Screw Products",
+                          "Ball Spline",
+                          "Steel Linear Actuators",
+                          "Aluminum Enclosed Linear Actuator",
+                          "Linear Actuators with Embedded Guide Rail",
+                          "Linear Motor Actuators",
+                          "Rotary shaft",
+                          "Linear Stages",
+                          "Cable Carriers",
+                          "Variable Pitch Actuators",
+                          "Machine Safety Guard",
+                          "Shaft Couplings",
+                          "Timing Belts",
+                          "Timing Belt Pulleys",
+                          "Flat Belt/Round Belt",
+                          "Conveyor Rollers",
+                          "Gears/Rack Gears",
+                          "Sprockets/Chains",
+                          "Pulleys and Idlers",
+                          "Roller Conveyor",
+                          "V-Belt·V-Belt Pulley",
+                          "V-Ribbed Belt Pulley·V-Ribbed Belt",
+                          "Ball Transfers",
+                          "Pillow Block Bearing",
+                          "Bearings",
+                          "Joints/Sealed Bearing·Bearing Motion Converter",
+                          "Bearing Accessories",
+                          "Stepper Motors",
+                          "Servo Motors",
+                          "Planetary Reducers",
+                          "Parallel Shaft Geared Motors",
+                          "Right Angle Gear Motors",
+                          "Hollow Rotating Platforms",
+                          "Direct Drive Motors",
+                          "Cam Indexers",
+                          "Medium-Sized Gearboxes",
+                          "RV Gearboxes",
+                          "Linear Motors",
+                          "Three-Phase Asynchronous Motors",
+                          "Servo and Stepper Motor Accessories",
+                          "Aluminum Extrusion Profiles",
+                          "Aluminum Extrusion Accessories",
+                          "Conveyor Lines & Functional Components",
+                          "Aluminum Extrusions Frame",
+                          "Control Arm & Enclosure",
+                          "Double Speed Chain Profile",
+                          "Sheet Materials",
+                          "Aluminum Box",
+                          "Screws",
+                          "Bolts",
+                          "SEMS Screws",
+                          "Nuts",
+                          "Washers",
+                          "Threaded Inserts",
+                          "Lifting & Rigging Hardware",
+                          "Retaining Rings",
+                          "Stopper Bolts",
+                          "Threaded Standoffs",
+                          "Resin & Plastic Screws",
+                          "Ball/Spring Plungers",
+                          "Rivets",
+                          "Fastener Accessories",
+                          "Machine keys",
+                          "Magnets",
+                          "Small Parts",
+                          "Springs",
+                          "O-Rings",
+                          "Shaft Collars / Washers / Gaskets",
+                          "Cotter Pin",
+                          "Pipe & Pipe Fittings",
+                          "Nameplates / Labels",
+                          "Graduated Ruler",
+                          "Grease Nipple",
+                          "Quick Clamps",
+                          "Contact Probes",
+                          "Industrial brushes",
+                          "Handles",
+                          "Knobs",
+                          "Hand Wheels",
+                          "Hinges",
+                          "Drawer Slides",
+                          "Grab Handles",
+                          "Sealing Buckles",
+                          "Latches",
+                          "Buckle Latches",
+                          "Ball Buckles",
+                          "Magnetic Buckles",
+                          "Hooks",
+                          "Struts",
+                          "Door Locks",
+                          "Sealing Strips",
+                          "Machine Mounts",
+                          "Casters",
+                          "Leveling Casters",
+                          "Quick Release Clamps & Fasteners",
+                          "Monitor Stand",
+                          "Sensor Brackets",
+                          "Locking Rings",
+                          "Pillars / Bases / Pillar Holders",
+                          "Dowel Pins",
+                          "Cantilever Pins / Hinge Pins",
+                          "Plungers & Indexing Plungers",
+                          "Positioning Pins",
+                          "Bushings",
+                          "Index Plunger",
+                          "Toggle Clamps & Accessories",
+                          "Air Source Treatment",
+                          "Pneumatic Cylinders",
+                          "Hydraulic Fittings / Connectors",
+                          "Solenoid Valves / Manifolds",
+                          "Pneumatic components",
+                          "Tubes & Tube Accessories",
+                          "Suction Cups & Accessories",
+                          "Air Hose Fittings & Flow Control Valve",
+                          "Manifolds",
+                          "Vacuum Generators",
+                          "Nozzles",
+                          "Air Knife / Air Blade",
+                          "Photoelectric Sensors",
+                          "Proximity Sensors",
+                          "Area Sensors",
+                          "Micro Switches",
+                          "Limit Switches",
+                          "Pressure Sensors",
+                          "Temperature sensors",
+                          "Load Cells",
+                          "Laser Sensors",
+                          "Fiber Optic Sensors",
+                          "Color Mark Sensors",
+                          "Laser Displacement Sensors",
+                          "Photoelectric Slot Sensors",
+                          "Safety Light Curtain Sensors",
+                          "Photoelectric Switches",
+                          "Special Use Sensors",
+                          "Encoder",
+                          "Contact Sensors",
+                          "Linear displacement sensor",
+                          "Circuit Breakers",
+                          "Contactors",
+                          "Relays",
+                          "Industrial Power",
+                          "Push Button Switch/Indicator Light/Buzzer/Button Box",
+                          "Signal Lights / Warning Lights",
+                          "LED Lights",
+                          "Axial Fan & Fan Parts",
+                          "PLCs",
+                          "Touch Screens",
+                          "Variable Frequency Drives",
+                          "Measuring Instruments",
+                          "Filters",
+                          "Fuse Tubes / Fuse Holders",
+                          "Crimp Terminals",
+                          "Terminal Blocks",
+                          "Communication Equipment",
+                          "Connectors",
+                          "Cable",
+                          "Panel Boxes",
+                          "Motion Controllers",
+                          "Plugs / Sockets / Power Strips",
+                          "Electrical Accessories",
+                          "Surge Protectors",
+                          "Over/Undervoltage Protectors",
+                          "Current Transformers",
+                          "Measuring Tools",
+                          "Tool Kits",
+                          "Hand Tools",
+                          "Turning Tools",
+                          "End Mill",
+                          "Electrical Tools",
+                          "Personal Protective Equipment",
+                          "Flexible Fixtures",
+                          "Machine Tool Fixtures",
+                          "Trolleys",
+                          "SMT Stencil Printer",
+                          "Wire Label Printer",
+                          "Round Bar / Hexagonal Profile / Resin Bar",
+                          "Shock Absorbing Material",
+                          "Resin Boards / Heat Insulation Boards",
+                          "Acoustic Insulation and Shockproof",
+                          "Hydraulic Cylinders",
+                          "Hydraulic Pumps",
+                          "Industrial Barcode Scanner",
+                          "Mold Components",
+                          "Quick Change Systems",
+                          "Articulated Robots",
+                          "Robot End Effectors"
+                        ]
+                      },
+                      "quoteName": {
+                        "description": "The name of the quote request. The default is Quote Form 1.",
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 50
+                      },
+                      "remark": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "attachment": {
+                        "description": "One drawing, model or archive uploaded to this part.",
+                        "type": "string",
+                        "allOf": [
+                          {
+                            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$"
+                          },
+                          {
+                            "pattern": "\\.(zip|rar|ste?p|dxf|dwg|pdf)$"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "customerPartNumber",
+                      "description"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "kind",
-                  "notes"
-                ],
-                "additionalProperties": false
+                ]
               }
             },
             "additionalProperties": false
@@ -4509,7 +5812,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000,
-            "description": "The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
+            "description": "The number of pieces. Up to 1,000,000 catalog parts, 100,000 printed parts, 99,999 sheet metal parts, 70,000 bare boards or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
           },
           "board": {
             "description": "For the processes pcb and pcb-assembly: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
@@ -4528,7 +5831,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             }
           }
@@ -4578,7 +5881,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000,
-            "description": "The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
+            "description": "The number of pieces. Up to 1,000,000 catalog parts, 100,000 printed parts, 99,999 sheet metal parts, 70,000 bare boards or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
           },
           "board": {
             "description": "For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options.",
@@ -4592,7 +5895,7 @@
             "$ref": "#/components/schemas/PartOptions"
           },
           "parts": {
-            "description": "The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part.",
+            "description": "Parts can use different processes and ship in separate parcels. Give either parts or the process, material and quantity of a single part.",
             "minItems": 1,
             "maxItems": 30,
             "type": "array",
@@ -4649,6 +5952,10 @@
       "FileCheck": {
         "type": "object",
         "properties": {
+          "catalogBom": {
+            "description": "This bill of materials lists catalog parts for a custom quote.",
+            "type": "boolean"
+          },
           "ok": {
             "type": "boolean",
             "description": "False when the file cannot be made as it is. A failed check blocks submit."
@@ -4666,7 +5973,8 @@
               "pdf",
               "image",
               "paste",
-              "firmware"
+              "firmware",
+              "archive"
             ],
             "description": "mesh: STL, OBJ, textured ZIP or 3MF. image: PNG or JPEG. gerber: a zip with the Gerber and drill files of a board. bom and placement: CSV, TSV, XLS or XLSX files for assembly. step: a 3D CAD model. dwg: a drawing checked by header and size. dxf: a flat drawing. pdf: a drawing. paste: a Gerber paste layer. firmware: Intel HEX or binary firmware."
           },
@@ -4715,6 +6023,28 @@
           "closed": {
             "description": "True when the mesh is closed: every edge joins exactly two faces.",
             "type": "boolean"
+          },
+          "entries": {
+            "description": "ZIP file names and uncompressed sizes in bytes.",
+            "maxItems": 300,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "name",
+                "size"
+              ]
+            }
           },
           "parts": {
             "description": "The number of separate parts or bodies in the file.",
@@ -4928,7 +6258,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
             "description": "The file name, which is also its address in the order."
           },
           "size": {
@@ -5155,7 +6485,7 @@
           "live"
         ]
       },
-      "Tracking": {
+      "Parcel": {
         "type": "object",
         "properties": {
           "carrier": {
@@ -5175,12 +6505,179 @@
             "maxLength": 500,
             "format": "uri",
             "description": "The carrier's tracking page for this parcel."
+          },
+          "delivered": {
+            "type": "boolean"
           }
         },
         "required": [
           "carrier",
           "number",
-          "url"
+          "url",
+          "delivered"
+        ]
+      },
+      "FactoryReview": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The current factory review ID from the order."
+              },
+              "kind": {
+                "type": "string",
+                "const": "price"
+              },
+              "quote": {
+                "$ref": "#/components/schemas/Quote"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "quote"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The current factory review ID from the order."
+              },
+              "kind": {
+                "type": "string",
+                "const": "question"
+              },
+              "question": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "question"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The current factory review ID from the order."
+              },
+              "kind": {
+                "type": "string",
+                "const": "file"
+              },
+              "file": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+                "description": "The file name, which is also its address in the order."
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "file",
+              "url"
+            ]
+          }
+        ]
+      },
+      "ReviewAnswer": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The current factory review ID from the order."
+              },
+              "kind": {
+                "type": "string",
+                "const": "price"
+              },
+              "totalCents": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The revised total in US cents after checking the revised quote."
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "totalCents"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The current factory review ID from the order."
+              },
+              "kind": {
+                "type": "string",
+                "const": "question"
+              },
+              "answer": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "description": "The current factory review ID from the order."
+              },
+              "kind": {
+                "type": "string",
+                "const": "file"
+              },
+              "confirm": {
+                "type": "boolean",
+                "const": true,
+                "description": "Confirm only after checking the production file."
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "confirm"
+            ],
+            "additionalProperties": false
+          }
         ]
       },
       "Refund": {
@@ -5247,13 +6744,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000,
-            "description": "The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
+            "description": "The number of pieces. Up to 1,000,000 catalog parts, 100,000 printed parts, 99,999 sheet metal parts, 70,000 bare boards or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards."
           },
           "files": {
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.(step|stp|stl|obj|png|jpg|jpeg|3mf|dwg|dxf|zip|rar|csv|tsv|xls|xlsx|pdf|gtp|gbp|hex|bin)$",
               "description": "The file name, which is also its address in the order."
             },
             "description": "The names of the order files that make this part. In an order of one part, every file of the order belongs to the part."
@@ -5298,7 +6795,7 @@
             "items": {
               "$ref": "#/components/schemas/Part"
             },
-            "description": "The parts of the order. They get one quote, one payment and one parcel."
+            "description": "The parts of the order. Parts can ship in separate parcels."
           },
           "shipCountry": {
             "type": "string",
@@ -5391,16 +6888,33 @@
             ],
             "description": "The delivery address, given on the payment page."
           },
-          "tracking": {
+          "parcels": {
+            "default": [],
+            "description": "Tracking and delivery status for each parcel.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Parcel"
+            }
+          },
+          "factoryReview": {
+            "default": null,
+            "description": "Check the factory request and answer before production.",
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Tracking"
+                "$ref": "#/components/schemas/FactoryReview"
               },
               {
                 "type": "null"
               }
-            ],
-            "description": "The carrier and the tracking link, once the parcel ships."
+            ]
+          },
+          "supplements": {
+            "default": [],
+            "description": "Payments for confirmed increases after the first payment.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            }
           },
           "refunds": {
             "type": "array",
@@ -5443,7 +6957,6 @@
           "quote",
           "payment",
           "shipTo",
-          "tracking",
           "refunds",
           "instructionsUpdatedAt",
           "createdAt",
@@ -5478,6 +6991,10 @@
               "confirmed",
               "paid",
               "placed",
+              "factory_review",
+              "review_answered",
+              "production_step",
+              "parcel_delivered",
               "in_production",
               "shipped",
               "delivered",
@@ -6450,7 +7967,7 @@
             "items": {
               "$ref": "#/components/schemas/Order"
             },
-            "description": "The order of the chosen parts, sent to the quote: one order with every part, for one quote, one payment and one parcel. Empty when no part could be ordered."
+            "description": "The order of the chosen parts, sent to the quote: one order with every part, for one quote, one payment and one delivery address. Empty when no part could be ordered."
           },
           "skipped": {
             "type": "array",
@@ -7049,6 +8566,19 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "preorderQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quantity available to preorder for assembly. A blank value means unknown."
+          },
           "assemblyClass": {
             "type": "string",
             "enum": [
@@ -7099,6 +8629,7 @@
           "package",
           "description",
           "stock",
+          "preorderQuantity",
           "assemblyClass",
           "setupUsd",
           "prices"
@@ -7210,6 +8741,13 @@
                     "null"
                   ]
                 },
+                "alternatives": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ElectronicPart"
+                  },
+                  "description": "Other library search results with the requested package. Check ratings and pins before substituting."
+                },
                 "partsUsd": {
                   "type": [
                     "number",
@@ -7233,6 +8771,7 @@
                 "needed",
                 "part",
                 "unitUsd",
+                "alternatives",
                 "partsUsd",
                 "setupUsd",
                 "problems"
@@ -7509,11 +9048,78 @@
               "null"
             ]
           },
+          "constructionNotice": {
+            "description": "When the live laminate and stackup choices are unavailable.",
+            "type": "string"
+          },
           "fields": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
+                "schema": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {},
+                  "description": "The JSON Schema for this field, including nested choices and required properties."
+                },
+                "when": {
+                  "description": "Enable the field when every condition holds.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "forChoice": {
+                        "description": "Apply only to these choices of a property inside the option.",
+                        "type": "object",
+                        "properties": {
+                          "property": {
+                            "type": "string"
+                          },
+                          "values": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "property",
+                          "values"
+                        ]
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "description": "Null matches an omitted field. Compare text without case."
+                      },
+                      "exclude": {
+                        "description": "Exclude these values instead of requiring one.",
+                        "type": "boolean"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "values",
+                      "message"
+                    ]
+                  }
+                },
                 "field": {
                   "type": "string",
                   "description": "The order field, such as \"board.maskColor\", \"stencil.sizeMm\" or \"options.buildTime\"."
@@ -7544,6 +9150,7 @@
                 }
               },
               "required": [
+                "schema",
                 "field",
                 "type"
               ]
@@ -7646,6 +9253,10 @@
                       "type": "string",
                       "description": "The option name for board.services."
                     },
+                    "multiple": {
+                      "type": "boolean",
+                      "description": "True when the option accepts a list of choices. Choose No only on its own."
+                    },
                     "choices": {
                       "type": "array",
                       "items": {
@@ -7668,6 +9279,7 @@
                   },
                   "required": [
                     "name",
+                    "multiple",
                     "choices",
                     "standard",
                     "materials"
@@ -7761,6 +9373,10 @@
                           "needsFile": {
                             "type": "boolean",
                             "description": "True when the choice needs a file in options.assembly."
+                          },
+                          "fileField": {
+                            "description": "The order field for the service file.",
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -7941,6 +9557,12 @@
                             "type": "string",
                             "description": "The step name for options.print.finishes."
                           },
+                          "group": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The group of the step; a part takes one step of each group, and a chosen step replaces the standard step of its group."
+                          },
                           "choices": {
                             "type": "array",
                             "items": {
@@ -7959,6 +9581,7 @@
                         },
                         "required": [
                           "name",
+                          "group",
                           "choices",
                           "standard",
                           "required"
@@ -8377,6 +10000,54 @@
           "name": {
             "type": "string"
           },
+          "attributes": {
+            "description": "Use the name and an active choice in options.catalog.attributes.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "selected": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "active",
+                      "selected"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "choices"
+              ]
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "params": {
             "description": "A series: the parameters of its parts.",
             "type": "array",
@@ -8442,7 +10113,7 @@
             }
           },
           "templates": {
-            "description": "A series: the first 100 templates of its part numbers.",
+            "description": "Up to 100 part number templates per page. Use filterCatalogSeries for another page.",
             "type": "array",
             "items": {
               "type": "object",
@@ -8630,6 +10301,1184 @@
           "bom"
         ],
         "additionalProperties": false
+      },
+      "ReviewResult": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "url"
+        ]
+      },
+      "LooseElectronicPart": {
+        "type": "object",
+        "properties": {
+          "mpn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "manufacturer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "multiple": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "maximum": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packSize": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "packUnit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "cutTape": {
+            "type": "boolean"
+          },
+          "reReelUsd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "presale": {
+            "type": "boolean"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "unitUsd": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "from",
+                "unitUsd"
+              ]
+            }
+          }
+        },
+        "required": [
+          "mpn",
+          "manufacturer",
+          "package",
+          "stock",
+          "minimum",
+          "multiple",
+          "maximum",
+          "packSize",
+          "packUnit",
+          "cutTape",
+          "reReelUsd",
+          "presale",
+          "prices"
+        ]
+      },
+      "LoosePartsInquiry": {
+        "type": "object",
+        "properties": {
+          "mpn": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "manufacturer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999
+          },
+          "packaging": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "cut-tape",
+              "reel",
+              "re-reel"
+            ]
+          },
+          "customerPartNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "targetUnitUsd": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "targetLeadDays": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "shipCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "MT",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK",
+              "US",
+              "GB"
+            ]
+          },
+          "purchaseOrderNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "mpn",
+          "quantity",
+          "packaging",
+          "targetUnitUsd",
+          "targetLeadDays",
+          "shipCountry"
+        ],
+        "additionalProperties": false
+      },
+      "LoosePartsBom": {
+        "type": "object",
+        "properties": {
+          "shipCountry": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "BE",
+              "BG",
+              "CY",
+              "CZ",
+              "DE",
+              "DK",
+              "EE",
+              "ES",
+              "FI",
+              "FR",
+              "GR",
+              "HR",
+              "HU",
+              "IE",
+              "IT",
+              "LT",
+              "LU",
+              "LV",
+              "MT",
+              "NL",
+              "PL",
+              "PT",
+              "RO",
+              "SE",
+              "SI",
+              "SK",
+              "US",
+              "GB"
+            ]
+          },
+          "page": {
+            "description": "Page of 25 distinct part numbers. Start at 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
+          },
+          "lines": {
+            "minItems": 1,
+            "maxItems": 800,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mpn": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "manufacturer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "package": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 999999999
+                },
+                "packaging": {
+                  "type": "string",
+                  "enum": [
+                    "standard",
+                    "cut-tape",
+                    "reel",
+                    "re-reel"
+                  ]
+                }
+              },
+              "required": [
+                "mpn",
+                "quantity"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "table": {
+            "description": "Paste CSV or tab-separated text with MPN and Quantity headers instead of lines.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "shipCountry"
+        ],
+        "additionalProperties": false
+      },
+      "LoosePartsReport": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pages": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LooseElectronicPart"
+                  }
+                },
+                "problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "shortage": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unitUsd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "partsUsd": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "line",
+                "choices",
+                "problems",
+                "shortage",
+                "unitUsd",
+                "partsUsd"
+              ]
+            }
+          },
+          "partsUsd": {
+            "description": "Parts subtotal for this page.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "page",
+          "pages",
+          "lines",
+          "partsUsd"
+        ]
+      },
+      "SeriesFilters": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "description": "Series attribute names and English choices from the catalog.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "parameters": {
+            "description": "Series parameter names and values from the catalog.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Series code from the catalog."
+          },
+          "page": {
+            "description": "Page of up to 100 templates. Start at 1.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "additionalProperties": false
+      },
+      "PartsInquiryPreview": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/LoosePartsInquiry"
+          },
+          "targetPartsUsd": {
+            "type": "number"
+          },
+          "sent": {
+            "type": "boolean",
+            "const": false
+          }
+        },
+        "required": [
+          "request",
+          "targetPartsUsd",
+          "sent"
+        ]
+      },
+      "LoosePartAlternatives": {
+        "type": "object",
+        "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LooseElectronicPart"
+            }
+          }
+        },
+        "required": [
+          "alternatives"
+        ]
+      },
+      "ConsignmentParts": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mpn": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "manufacturer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "package": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "allowed": {
+                  "type": "boolean"
+                },
+                "minimumAssembly": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "attrition": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mpn",
+                "manufacturer",
+                "package",
+                "allowed",
+                "minimumAssembly",
+                "attrition"
+              ]
+            }
+          }
+        },
+        "required": [
+          "parts"
+        ]
+      },
+      "GlobalParts": {
+        "type": "object",
+        "properties": {
+          "offers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mpn": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "manufacturer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minimum": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "stock": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "packaging": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "leadTime": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "prices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "unitUsd": {
+                        "type": "number"
+                      },
+                      "through": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "unitUsd",
+                      "through"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "mpn",
+                "manufacturer",
+                "minimum",
+                "stock",
+                "packaging",
+                "leadTime",
+                "prices"
+              ]
+            }
+          }
+        },
+        "required": [
+          "offers"
+        ]
+      },
+      "LayoutRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "design"
+              },
+              "requirements": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "allOf": [
+                      {
+                        "pattern": "^[^/\\\\]+$"
+                      },
+                      {
+                        "pattern": "\\.(xlsx?|csv|docx?|dot)$"
+                      }
+                    ]
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 52428800
+                  }
+                },
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false,
+                "description": "Layout constraints or a list of changes."
+              },
+              "design": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "allOf": [
+                      {
+                        "pattern": "^[^/\\\\]+$"
+                      },
+                      {
+                        "pattern": "\\.(epro|zip|rar)$"
+                      }
+                    ]
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 104857600
+                  }
+                },
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false,
+                "description": "Schematic with footprints. Include the board for a modification."
+              },
+              "other": {
+                "description": "Mechanical drawings, parts list or data sheets.",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "allOf": [
+                      {
+                        "pattern": "^[^/\\\\]+$"
+                      },
+                      {
+                        "pattern": "\\.(zip|rar)$"
+                      }
+                    ]
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 104857600
+                  }
+                },
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false
+              },
+              "board": {
+                "type": "string",
+                "enum": [
+                  "rigid",
+                  "flex",
+                  "power",
+                  "hdi",
+                  "other"
+                ]
+              },
+              "layers": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "multipleOf": 2
+                  }
+                ]
+              },
+              "widthMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999.99,
+                "multipleOf": 0.01
+              },
+              "heightMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999.99,
+                "multipleOf": 0.01
+              },
+              "software": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "factory"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "other"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "assembly": {
+                "type": "boolean",
+                "description": "Plan to have the factory assemble the board."
+              },
+              "sides": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "both"
+                ]
+              },
+              "deliverables": {
+                "minItems": 1,
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "source",
+                    "gerber",
+                    "bom",
+                    "placement",
+                    "dxf",
+                    "pdf",
+                    "step"
+                  ]
+                }
+              },
+              "remark": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 5000
+              },
+              "pads": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 999999999
+              },
+              "footprints": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "kind",
+              "requirements",
+              "design",
+              "board",
+              "layers",
+              "widthMm",
+              "heightMm",
+              "software",
+              "assembly",
+              "sides",
+              "deliverables",
+              "pads",
+              "footprints"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "modify"
+              },
+              "requirements": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "allOf": [
+                      {
+                        "pattern": "^[^/\\\\]+$"
+                      },
+                      {
+                        "pattern": "\\.(xlsx?|csv|docx?|dot)$"
+                      }
+                    ]
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 52428800
+                  }
+                },
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false,
+                "description": "Layout constraints or a list of changes."
+              },
+              "design": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "allOf": [
+                      {
+                        "pattern": "^[^/\\\\]+$"
+                      },
+                      {
+                        "pattern": "\\.(epro|zip|rar)$"
+                      }
+                    ]
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 104857600
+                  }
+                },
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false,
+                "description": "Schematic with footprints. Include the board for a modification."
+              },
+              "other": {
+                "description": "Mechanical drawings, parts list or data sheets.",
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "allOf": [
+                      {
+                        "pattern": "^[^/\\\\]+$"
+                      },
+                      {
+                        "pattern": "\\.(zip|rar)$"
+                      }
+                    ]
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 104857600
+                  }
+                },
+                "required": [
+                  "name",
+                  "bytes"
+                ],
+                "additionalProperties": false
+              },
+              "board": {
+                "type": "string",
+                "enum": [
+                  "rigid",
+                  "flex",
+                  "power",
+                  "hdi",
+                  "other"
+                ]
+              },
+              "layers": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 50,
+                    "multipleOf": 2
+                  }
+                ]
+              },
+              "widthMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999.99,
+                "multipleOf": 0.01
+              },
+              "heightMm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 99999.99,
+                "multipleOf": 0.01
+              },
+              "software": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "factory"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "other"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "assembly": {
+                "type": "boolean",
+                "description": "Plan to have the factory assemble the board."
+              },
+              "sides": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "both"
+                ]
+              },
+              "deliverables": {
+                "minItems": 1,
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "source",
+                    "gerber",
+                    "bom",
+                    "placement",
+                    "dxf",
+                    "pdf",
+                    "step"
+                  ]
+                }
+              },
+              "remark": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 5000
+              }
+            },
+            "required": [
+              "kind",
+              "requirements",
+              "design",
+              "board",
+              "layers",
+              "widthMm",
+              "heightMm",
+              "software",
+              "assembly",
+              "sides",
+              "deliverables"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "LayoutPreparation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "prepared"
+          },
+          "submitted": {
+            "type": "boolean",
+            "const": false
+          },
+          "storage": {
+            "type": "string",
+            "const": "offline"
+          },
+          "rateUsdPerPad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "businessDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewRequired": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "deliverables": {
+            "minItems": 1,
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "source",
+                "gerber",
+                "bom",
+                "placement",
+                "dxf",
+                "pdf",
+                "step"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "submitted",
+          "storage",
+          "rateUsdPerPad",
+          "businessDays",
+          "reviewRequired",
+          "files",
+          "deliverables"
+        ]
       },
       "WebhookEvent": {
         "type": "object",

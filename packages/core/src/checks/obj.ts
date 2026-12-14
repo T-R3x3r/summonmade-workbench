@@ -1,6 +1,6 @@
 import { formatSize, measureMesh, meshFindings, round } from "./mesh";
 import type { FileCheck } from "./types";
-import { unpackBudget, zipEntries, zipRead } from "./zip";
+import { unpackBudget, type ZipEntry, zipRead } from "./zip";
 
 export function checkImage(ext: string, b: Uint8Array): FileCheck {
   const png = ext === "png";
@@ -120,13 +120,7 @@ export function checkObj(bytes: Uint8Array, links?: Links): FileCheck {
   };
 }
 
-export async function textureZip(bytes: Uint8Array) {
-  let entries;
-  try {
-    entries = zipEntries(bytes);
-  } catch {
-    return;
-  }
+export async function textureZip(bytes: Uint8Array, entries: ZipEntry[]) {
   const models = entries.filter((e) => /\.obj$/i.test(e.name));
   if (!models.length && !entries.some((e) => /\.mtl$/i.test(e.name))) return;
   if (models.length !== 1) return fail("Put one OBJ with the MTL and PNG textures in the ZIP.");

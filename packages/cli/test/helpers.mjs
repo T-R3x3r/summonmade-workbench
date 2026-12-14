@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { crc32, deflateRawSync } from "node:zlib";
 
 export const bin = resolve(import.meta.dirname, "../dist/summonmade.mjs");
 export const fixtures = resolve(import.meta.dirname, "../../core/test/fixtures");
@@ -56,3 +57,69 @@ export async function serve(t, routes) {
 }
 
 export const sendJson = (res, data, status = 200) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+
+/** ZIP archives for malformed headers and compressed input. With `shared`, every entry points to the data of the first entry; `offsets` replaces the local-header offsets. */
+export function zipOf(files, options = {}) {
+  const parts = [];
+  const compressed = [];
+  const central = [];
+  const offsets = [];
+  let at = 0;
+  const header = (size, fill) => {
+    const bytes = new Uint8Array(size);
+    fill(new DataView(bytes.buffer));
+    return bytes;
+  };
+  files.forEach(([name, text], i) => {
+    if (options.shared && i > 0) {
+      offsets.push(offsets[0]);
+      return;
+    }
+    const nameBytes = Buffer.from(name);
+    const data = deflateRawSync(text);
+    compressed.push(data.length);
+    offsets.push(at);
+    parts.push(
+      header(30, (v) => {
+        v.setUint32(0, 0x04034b50, true);
+        v.setUint16(4, 20, true);
+        v.setUint16(8, 8, true);
+        v.setUint32(14, crc32(text), true);
+        v.setUint32(18, data.length, true);
+        v.setUint32(22, Buffer.byteLength(text), true);
+        v.setUint16(26, nameBytes.length, true);
+      }),
+      nameBytes,
+      data,
+    );
+    at += 30 + nameBytes.length + data.length;
+  });
+  const directory = at;
+  files.forEach(([name, text], i) => {
+    const nameBytes = Buffer.from(name);
+    const source = options.shared ? files[0][1] : text;
+    central.push(
+      header(46, (v) => {
+        v.setUint32(0, 0x02014b50, true);
+        v.setUint16(4, 20, true);
+        v.setUint16(6, 20, true);
+        v.setUint16(10, 8, true);
+        v.setUint32(16, crc32(source), true);
+        v.setUint32(20, compressed[options.shared ? 0 : i], true);
+        v.setUint32(24, Buffer.byteLength(source), true);
+        v.setUint16(28, nameBytes.length, true);
+        v.setUint32(42, options.offsets?.[i] ?? offsets[i], true);
+      }),
+      nameBytes,
+    );
+    at += 46 + nameBytes.length;
+  });
+  const end = header(22, (v) => {
+    v.setUint32(0, 0x06054b50, true);
+    v.setUint16(8, files.length, true);
+    v.setUint16(10, files.length, true);
+    v.setUint32(12, at - directory, true);
+    v.setUint32(16, directory, true);
+  });
+  return Buffer.concat([...parts, ...central, end]);
+}

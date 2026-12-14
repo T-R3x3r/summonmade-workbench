@@ -152,6 +152,21 @@ summonmade catalog options <process>
 
 | Flag | What it does |
 | --- | --- |
+| `--layers <number>` | For pcb or pcb-assembly, give layers and material to list laminates and stackups. |
+| `--thickness-mm <number>` | Board thickness for the laminate and stackup lists. |
+| `--copper-oz <number>` | Outer copper weight for the laminate and stackup lists. |
+| `--inner-copper-oz <number>` | Inner copper weight for the stackup list. |
+| `--product-type <consumer\|aerospace\|medical>` | The use of the board: consumer (industrial and consumer electronics, standard), aerospace or medical. Aerospace and medical add inspections. |
+| `--appearance-quality <ipc-class-2\|superb>` | The appearance standard: IPC Class 2 (standard) or superb quality. |
+| `--electrical-test <full\|random\|none\|fixture>` | The electrical test. One-layer FR-4 defaults to none. Two-layer FR-4 defaults to full for samples and random for batches. Eligible FR-4 and HDI batches can use a dedicated fixture kept at the factory for 12 months. Aluminium and copper core also take random or none. |
+| `--mask-color <green\|purple\|red\|yellow\|blue\|white\|black>` | The solder mask color (green is standard). A flex board takes yellow, black or white as the coverlay color; an aluminium or copper core board takes white or black. |
+| `--min-via-hole-mm <number>` |  |
+| `--edge-plating <true\|false>` | Whether to plate the board edges. |
+| `--press-fit-holes <true\|false>` | Whether to add press-fit holes. |
+| `--quantity <number>` | Board or panel quantity for the inspection report choices. The quote checks the final production count and size. |
+| `--finish <string>` | Board finish for the laminate list. |
+| `--inspection-report <json>` | Repeat this parameter for each Inspection Report choice from boardServices. |
+| `--build-time <economy\|standard\|fast>` | Boards, CNC and 3D printing: the production time of the factory, economy (the slowest), standard (standard) or fast (the fastest). A faster production costs more. |
 | `--material <string>` | 3D printing: a material of printMaterials; the answer then lists the finishing steps and inserts of each color of the material (printColors). CNC: a material of cncMaterials; the answer then lists the finishing steps and roughness choices of the material (cncSteps). Sheet metal: a material of sheetMaterials, with or without the thickness; the answer then lists the finishing steps of the material (sheetSteps). |
 
 API: `getCatalogOptions`.
@@ -201,6 +216,37 @@ summonmade catalog import
 
 API: `importCatalogBom`.
 
+### summonmade catalog series
+
+Narrow a mechanical part series by attribute names and parameter values.
+
+```sh
+summonmade catalog series <number>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--attributes <json>` | Series attribute names and English choices from the catalog. |
+| `--parameters <json>` | Series parameter names and values from the catalog. |
+| `--page <number>` | Page of up to 100 templates. Start at 1. |
+| `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
+
+API: `filterCatalogSeries`.
+
+### summonmade catalog layout
+
+Check a PCB layout or modification brief and look up the design rate per pad.
+
+```sh
+summonmade catalog layout
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--data <json\|@file\|->` | The JSON body. |
+
+API: `prepareLayout`.
+
 ### summonmade components search
 
 Search electronic parts by value, package, type or manufacturer part number. No sign-in needed.
@@ -249,6 +295,106 @@ summonmade components bom
 
 API: `checkBom`.
 
+### summonmade components check
+
+Check loose electronic parts by manufacturer part number and quantity.
+
+```sh
+summonmade components check
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. |
+| `--page <number>` | Page of 25 distinct part numbers. Start at 1. |
+| `--lines <json>` |  |
+| `--table <string>` | Paste CSV or tab-separated text with MPN and Quantity headers instead of lines. |
+| `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
+
+API: `checkLooseParts`.
+
+### summonmade components alternatives
+
+Find the factory’s suggested alternatives for a loose electronic part. Check ratings, pinout and package before substituting.
+
+```sh
+summonmade components alternatives <mpn>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--manufacturer <string>` |  |
+| `--package <string>` |  |
+
+API: `findPartAlternatives`.
+
+### summonmade components consignment
+
+Check whether the factory accepts your electronic parts for assembly.
+
+```sh
+summonmade components consignment <mpn>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--page <number>` |  |
+
+API: `checkConsignment`.
+
+### summonmade components global
+
+Find global sourcing offers for assembly by exact manufacturer part number.
+
+```sh
+summonmade components global <mpn>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--page <number>` |  |
+
+API: `searchGlobalParts`.
+
+### summonmade components inquiry
+
+Check a loose parts quote request and calculate the target parts subtotal. Nothing is sent to the factory.
+
+```sh
+summonmade components inquiry <mpn>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--manufacturer <string>` |  |
+| `--package <string>` |  |
+| `--quantity <number>` | Required. |
+| `--packaging <standard\|cut-tape\|reel\|re-reel>` | Required. |
+| `--customer-part-number <string>` |  |
+| `--target-unit-usd <number>` | Required. |
+| `--target-lead-days <number>` | Required. |
+| `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. |
+| `--purchase-order-number <string>` |  |
+| `--comment <string>` |  |
+| `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
+
+API: `previewPartsInquiry`.
+
+### summonmade components check-file
+
+Check a loose parts BOM from a CSV, XLS or XLSX file.
+
+```sh
+summonmade components check-file <file>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--ship-country <code>` | Required. The ISO country code of the delivery address, such as DE, GB or US. |
+| `--page <number>` | The page of the result. |
+
+API: `checkLoosePartsFile`.
+
 ### summonmade orders list
 
 List the orders in your account, the most recently changed first.
@@ -277,11 +423,11 @@ summonmade orders create
 | `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
-| `--quantity <number>` | The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards. |
+| `--quantity <number>` | The number of pieces. Up to 1,000,000 catalog parts, 100,000 printed parts, 99,999 sheet metal parts, 70,000 bare boards or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
 | `--stencil <json>` | For an order of one stencil: how the stencil is made. |
 | `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
-| `--parts <json>` | The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part. |
+| `--parts <json>` | Parts can use different processes and ship in separate parcels. Give either parts or the process, material and quantity of a single part. |
 | `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. The ISO country code of the delivery address. |
 | `--notes <string>` | Anything else the maker should know: color, tolerances, threads. |
 | `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
@@ -312,11 +458,11 @@ summonmade orders update <order>
 | `--process <pcb\|pcb-assembly\|3d-print\|cnc\|sheet-metal\|stencil\|flex-heater\|catalog-part>` | How the part is made, for an order of one part. An order of several parts gives parts instead. |
 | `--material <string>` | The material, for example "FR-4", "PLA (FDM)" or "Aluminium 6061". GET /api/v1/catalog lists the materials that get an automatic quote. For a catalog part (process catalog-part): the part number, for example "BAGB-M1G1-B-B-N-D6-L100-M3-N3"; GET /api/v1/catalog/parts finds it. |
 | `--finish <string>` | The surface finish, for example "ENIG" or "Anodized". Empty for the standard finish of the process. |
-| `--quantity <number>` | The number of pieces. Up to 1,000,000 catalog parts, 99,999 sheet metal parts or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards. |
+| `--quantity <number>` | The number of pieces. Up to 1,000,000 catalog parts, 100,000 printed parts, 99,999 sheet metal parts, 70,000 bare boards or 10,000 other parts. For bare board panels, count panels. For assembly, count individual boards. |
 | `--board <json>` | For an order of one circuit board: how the board is made, such as the mask color, thickness, copper, via covering and special options. |
 | `--stencil <json>` | For an order of one stencil: how the stencil is made. |
 | `--options <json>` | Options of the process besides the material and the finish. GET /api/v1/catalog/options lists the choices of each process. |
-| `--parts <json>` | The parts of a product that need different processes, for example a circuit board, a printed case and a machined frame. They get one quote, one payment and one parcel. Give either parts, or process, material and quantity for an order of one part. |
+| `--parts <json>` | Parts can use different processes and ship in separate parcels. Give either parts or the process, material and quantity of a single part. |
 | `--ship-country <AT\|BE\|BG\|CY\|CZ\|DE\|DK\|EE\|ES\|FI\|FR\|GR\|HR\|HU\|IE\|IT\|LT\|LU\|LV\|MT\|NL\|PL\|PT\|RO\|SE\|SI\|SK\|US\|GB>` | Required. The ISO country code of the delivery address. |
 | `--notes <string>` | Anything else the maker should know: color, tolerances, threads. |
 | `--data <json\|@file\|->` | The JSON body; the flags above change single fields. |
@@ -335,13 +481,37 @@ API: `submitOrder`.
 
 ### summonmade orders cancel
 
-Cancel an order before payment.
+Cancel an order before production starts.
 
 ```sh
 summonmade orders cancel <order>
 ```
 
 API: `cancelOrder`.
+
+### summonmade orders review
+
+Answer a factory question, confirm a production file or accept a revised total.
+
+```sh
+summonmade orders review <order>
+```
+
+| Flag | What it does |
+| --- | --- |
+| `--data <json\|@file\|->` | The JSON body. |
+
+API: `answerReview`.
+
+### summonmade orders reorder
+
+Copy a delivered order into a draft.
+
+```sh
+summonmade orders reorder <order>
+```
+
+API: `reorderOrder`.
 
 ### summonmade orders message
 
@@ -547,7 +717,7 @@ API: `redoDesign`.
 
 ### summonmade designs order
 
-Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one parcel.
+Order the parts of a design: one order with every part and its files, submitted for one quote, one payment and one delivery address.
 
 ```sh
 summonmade designs order <design>
@@ -798,7 +968,7 @@ API: `deleteWebhook`.
 
 ### summonmade check
 
-Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DWG, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
+Check design files against the standard factory profile: STL, OBJ, textured ZIP, PNG, JPEG, 3MF, STEP, DWG, DXF, Gerber ZIP, ZIP and RAR archives, BOM and placement files (CSV, TSV, XLS, XLSX), PDF. A folder checks every design file in the folder.
 
 ```sh
 summonmade check <file|folder...>

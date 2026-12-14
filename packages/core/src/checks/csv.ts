@@ -173,7 +173,9 @@ async function spreadsheet(bytes: Uint8Array) {
   }
 }
 
-async function readTable(bytes: Uint8Array) {
+async function readTable(bytes: Uint8Array, mode: "assembly" | "loose" = "assembly") {
+  const isHeader = (columns: Columns) =>
+    mode === "loose" ? columns.partNumber !== undefined && columns.quantity !== undefined : columns.designator !== undefined && Object.keys(columns).length >= 2;
   if (bytes.length > maxCsvBytes) throw new CsvError("The file is larger than 16 MB. Export only the assembly table.");
   const binary = (bytes[0] === 0xd0 && bytes[1] === 0xcf) || (bytes[0] === 0x50 && bytes[1] === 0x4b);
   const text = binary ? "" : new TextDecoder(bytes[0] === 255 ? "utf-16le" : "utf-8").decode(bytes).replace(/^\uFEFF/, "");
@@ -184,14 +186,16 @@ async function readTable(bytes: Uint8Array) {
       firstLines.some((line) => {
         if (!line.includes(d)) return false;
         const { columns } = columnsOf(line.split(d));
-        return columns.designator !== undefined && Object.keys(columns).length >= 2;
+        return isHeader(columns);
       }),
     ) ?? delimiters.sort((a, b) => text.slice(0, 65536).split(b).length - text.slice(0, 65536).split(a).length)[0];
   const rows = binary ? await spreadsheet(bytes) : parseCsv(text, delimiter);
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const header = rows[i];
     const { columns, ambiguous } = columnsOf(header);
-    if (columns.designator === undefined || Object.keys(columns).length < 2) continue;
+    if (!isHeader(columns)) continue;
+    if (mode === "loose" && header.filter((name) => aliases.quantity.some((alias) => alias === normalize(name))).length > 1)
+      throw new CsvError("The BOM has several quantity columns. Keep one quantity column.");
     if (ambiguous.length)
       throw new CsvError("Row " + (i + 1) + " has more than one column for " + ambiguous.join(", ") + ". Keep one column for each field.");
     if (header.length * (rows.length - i) > maxCsvFields) throw new CsvError("The table is too large. Export only the assembly columns.");
@@ -201,6 +205,7 @@ async function readTable(bytes: Uint8Array) {
       .filter(({ cells }) => cells.some(Boolean));
     return { header, columns, data };
   }
+  if (mode === "loose") throw new CsvError("Add MPN and Quantity columns to the BOM and export again.");
   throw new CsvError("The file has no Designator column with part or position data. Export the table with column names.");
 }
 
@@ -222,16 +227,20 @@ function* lines({ header, columns, data }: Table) {
   }
 }
 
-export async function readBom(bytes: Uint8Array) {
+export async function readBom(bytes: Uint8Array, mode: "assembly" | "loose" = "assembly") {
   const parts = [];
   let count = 0;
-  for (const { row, cells, cell, skip, header } of lines(await readTable(bytes))) {
+  const table = await readTable(bytes, mode);
+  if (mode === "loose" && table.data.length > 800) throw new CsvError("The BOM has more than 800 rows. Split the BOM into smaller files.");
+  for (const { row, cells, cell, skip, header } of lines(table)) {
     if (skip) continue;
-    count += designatorCount(cell("designator"));
+    const designators = mode === "assembly" ? cell("designator") : "";
+    count += designatorCount(designators);
     if (count > maxCsvRows) throw new CsvError(tooManyComponents);
     parts.push({
       row,
-      designators: designatorsOf(cell("designator")),
+      designators: designatorsOf(designators),
+      quantity: cell("quantity"),
       value: cell("value"),
       footprint: cell("footprint"),
       partNumber: cell("partNumber"),

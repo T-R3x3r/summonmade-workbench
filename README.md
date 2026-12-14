@@ -26,7 +26,7 @@
 
 ![The Summonmade Workbench desktop app with a circuit board open in the PCB editor](docs/images/desktop.png)
 
-[Summonmade](https://summonmade.com) makes custom products and ships them to the EU, the UK and the US with the import taxes paid. You, or your AI agent, design the parts; Summonmade checks the files, gives one quote for every part, and sends one parcel.
+[Summonmade](https://summonmade.com) makes custom products and ships them to the EU, the UK and the US with the import taxes paid. You, or your AI agent, design the parts; Summonmade checks the files, gives one quote for every part, and ships the parts together.
 
 This repository holds the open-source tools around Summonmade:
 

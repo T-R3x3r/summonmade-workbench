@@ -1,7 +1,8 @@
+import { archiveFailure, checkArchive, checkRar } from "./archive";
 import { checkCsv } from "./csv";
 import { checkDxf } from "./dxf";
 import { checkFirmware } from "./firmware";
-import { checkGerberZip } from "./gerber";
+import { readGerberZip } from "./gerber";
 import { checkImage, checkObj, textureZip } from "./obj";
 import { checkPaste } from "./paste";
 import { checkPdf } from "./pdf";
@@ -10,6 +11,7 @@ import { checkStep } from "./step";
 import { checkStl } from "./stl";
 import { check3mf } from "./threemf";
 import type { FileCheck } from "./types";
+import { ZipError, zipDirectory } from "./zip";
 
 export function printFormats(material: string) {
   return rule("print.formats", partContext("3d-print", material))!.options!.map(String);
@@ -87,8 +89,16 @@ export async function checkFile(name: string, bytes: Uint8Array): Promise<FileCh
         return checkStl(bytes);
       case "3mf":
         return await check3mf(bytes);
-      case "zip":
-        return (await textureZip(bytes)) ?? (await checkGerberZip(bytes));
+      case "rar":
+        return checkRar(bytes);
+      case "zip": {
+        try {
+          const { entries, count } = zipDirectory(bytes);
+          return (await textureZip(bytes, entries)) ?? (await readGerberZip(bytes, entries)) ?? (await checkArchive(bytes, entries, count));
+        } catch (error) {
+          return archiveFailure("ZIP", error instanceof ZipError ? error.message : "The ZIP is damaged. Make a new ZIP from the original files.");
+        }
+      }
       case "xls":
       case "xlsx":
       case "tsv":
@@ -130,7 +140,7 @@ function kindOf(extension: string): FileCheck["kind"] {
   if (extension === "hex" || extension === "bin") return "firmware";
   if (["png", "jpg", "jpeg"].includes(extension)) return "image";
   if (extension === "obj" || extension === "stl" || extension === "3mf") return "mesh";
-  if (extension === "zip") return "gerber";
+  if (extension === "zip" || extension === "rar") return "archive";
   if (["csv", "tsv", "xls", "xlsx"].includes(extension)) return "bom";
   if (extension === "step" || extension === "stp") return "step";
   if (extension === "dwg") return "dwg";

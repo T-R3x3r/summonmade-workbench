@@ -25,6 +25,7 @@ async function setup(t) {
     "PUT /api/v1/orders/SM-ABCDEFGH/files/box.stl": (_req, res) => sendJson(res, order("draft")),
     "POST /api/v1/orders/SM-ABCDEFGH/pay": (req, res) => sendJson(res, { url: `https://pay.example/${req.json().totalCents}`, test: true }),
     "GET /api/v1/account": (_req, res) => sendJson(res, { id: "acc_1", email: "agent@example.com", status: "claimed" }),
+    "GET /api/v1/catalog/options": (_req, res) => sendJson(res, { process: "pcb", fields: [] }),
     "GET /api/v1/orders/SM-NNNNNNNN": (_req, res) => res.writeHead(404, { "Content-Type": "application/problem+json" }).end(JSON.stringify({ title: "Not found", detail: "No order SM-NNNNNNNN." })),
     "GET /api/v1/designs/DS-ABCDEFGH/picture": (_req, res) => res.writeHead(200, { "Content-Type": "image/png" }).end(Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4, 5])),
     "POST /api/v1/agents/sign-up": (req, res) => sendJson(res, { apiKey: KEY, account: { id: "acc_2", name: req.json().name } }, 201),
@@ -186,6 +187,15 @@ test("Flags override JSON fields and repeated query flags reach the server", asy
   const result = await run("api", "GET", "/api/v1/account", "--query", "a=1", "--query", "b=2");
   assert.equal(result.code, 0, result.stderr);
   assert.equal(server.received.at(-1).query.toString(), "a=1&b=2");
+});
+
+test("A list query parameter reaches the server once for each value", async (t) => {
+  const { run, server } = await setup(t);
+  const result = await run("catalog", "options", "pcb", "--material", "FR-4", "--layers", "4", "--inspection-report", '["Final Inspection Report", "Electrical Test Report"]');
+  assert.equal(result.code, 0, result.stderr);
+  const query = server.received.at(-1).query;
+  assert.deepEqual(query.getAll("inspectionReport"), ["Final Inspection Report", "Electrical Test Report"]);
+  assert.equal(query.get("layers"), "4");
 });
 
 test("The CLI rejects invalid flags before sending a request", async (t) => {

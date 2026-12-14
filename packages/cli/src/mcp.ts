@@ -15,11 +15,11 @@ interface ServeOptions {
   agent?: string;
 }
 
-const instructions = `The Summonmade Workbench on this computer. Summonmade gets custom hardware made and delivered: circuit boards with the parts soldered on, 3D-printed parts, CNC-machined parts and sheet metal, in one order and one parcel.
+const instructions = `The Summonmade Workbench on this computer. Summonmade gets custom hardware made and delivered: circuit boards with the parts soldered on, 3D-printed parts, CNC-machined parts and sheet metal, in one order.
 
 Local tools (no account needed):
 - list_design_files finds the design files in a folder.
-- check_files checks STL, 3MF, STEP, DWG, DXF, Gerber zip, BOM and placement files (CSV, TSV, XLS, XLSX) and PDF files against the standard factory profile, the same checks that an upload gets.
+- check_files checks STL, 3MF, STEP, DWG, DXF, Gerber ZIP, ZIP and RAR archives, BOM and placement files (CSV, TSV, XLS, XLSX) and PDF files against the standard factory profile, the same checks that an upload gets.
 - profile_rules shows the manufacturing rules (minimum track width, maximum part size and more).
 - check_board_file and export_board_file work on a board file on this computer (KiCad .kicad_pcb, .board.json or Circuit JSON): rule checks, then Gerber, drill, BOM and placement files.
 - kicad_rules writes the limits of the factory profile as KiCad design rules next to a board; kicad_erc and kicad_drc run the checks of KiCad when KiCad 8 or newer is installed.
@@ -128,7 +128,7 @@ export const localTools: LocalTool[] = [
   {
     name: "list_design_files",
     title: "List design files",
-    description: "Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DWG, DXF, Gerber zips, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files.",
+    description: "Lists the design files in a folder and its subfolders: meshes (STL, OBJ, textured ZIP, 3MF), PNG, JPEG, STEP, DWG, DXF, ZIP and RAR archives, BOM and placement files (CSV, TSV, XLS, XLSX), PDF, KiCad and board files.",
     input: { type: "object", properties: { folder: path("The folder; the current folder without it.") } },
     run: ({ folder }) => ({ files: designFiles(folder ?? ".") }),
   },
