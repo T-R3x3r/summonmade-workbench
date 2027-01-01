@@ -42,8 +42,8 @@
     "update-openapi": "node scripts/update-openapi.mjs"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@summonmade/pcb": "0.1.5",
     "@summonmade/workbench-core": "0.1.5"
   }
